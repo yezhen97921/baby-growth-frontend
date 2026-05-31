@@ -1,0 +1,535 @@
+/* 时光轴：按月分组日记流 + 写日记(Tiptap+直传) + 标签筛选 + 日历跳转 + 三个功能弹窗。
+   移植自设计稿 timeline.jsx，接真实 API。布局固定单列 flow（已移除布局微调）。 */
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Icon } from '@/components/ui/Icon'
+import { Photo, TagPill, Empty } from '@/components/ui/primitives'
+import { Modal } from '@/components/ui/Modal'
+import { useToast } from '@/components/ui/Toast'
+import { useAuth } from '@/lib/auth'
+import { useCurrentBaby } from '@/lib/baby'
+import { useCompose } from '@/lib/compose'
+import { useTags } from '@/lib/tags'
+import { useUpload } from '@/lib/upload'
+import { fmtDate, fmtTime, isLocked, ymd, MONTH_NAMES, WEEKDAYS } from '@/lib/format'
+import { tiptapToSafeHtml } from '@/lib/richtext'
+import type { Diary, DiaryType, Tag, TiptapDoc } from '@/lib/types'
+import { HeroHeader } from '@/components/layout/HeroHeader'
+import { useDiaries, useCreateDiary, type DiaryDraft } from './api'
+import { DiaryEditor } from './DiaryEditor'
+import { LettersModal } from '@/features/letters/LettersModal'
+import { ReportModal } from '@/features/report/ReportModal'
+import { ExportModal } from '@/features/export/ExportModal'
+
+const TYPE_ICON: Record<DiaryType, 'text' | 'image' | 'video' | 'mic'> = {
+  text: 'text',
+  image: 'image',
+  video: 'video',
+  audio: 'mic',
+}
+
+interface MonthGroup {
+  key: string
+  label: string
+  items: Diary[]
+}
+
+function groupByMonth(diaries: Diary[]): MonthGroup[] {
+  const map: Record<string, Diary[]> = {}
+  diaries.forEach((d) => {
+    const dt = new Date(d.recordedAt)
+    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`
+    ;(map[key] = map[key] || []).push(d)
+  })
+  return Object.keys(map)
+    .sort()
+    .reverse()
+    .map((k) => ({
+      key: k,
+      label: `${k.split('-')[0]} 年 ${MONTH_NAMES[+k.split('-')[1] - 1]}`,
+      items: map[k].sort((a, b) => +new Date(b.recordedAt) - +new Date(a.recordedAt)),
+    }))
+}
+
+/* ---------- 单条日记卡片 ---------- */
+function EntryCard({ d, tagMap, onLike, liked }: { d: Diary; tagMap: Record<string, Tag>; onLike: (id: string) => void; liked: boolean }) {
+  if (isLocked(d.unlockAt)) {
+    return (
+      <div className="entry locked-card entry-pad">
+        <div className="entry-head">
+          <span className="entry-type-icon" style={{ background: 'var(--surface-2)', color: 'var(--ink-faint)' }}>
+            <Icon name="lock" size={16} />
+          </span>
+          <span className="entry-when">写给未来的信</span>
+        </div>
+        <div className="entry-body muted" style={{ fontStyle: 'italic' }}>
+          一封锁定的信 · 将在{' '}
+          <b className="num" style={{ color: 'var(--ink-soft)' }}>
+            {ymd(d.unlockAt!)}
+          </b>{' '}
+          解锁
+        </div>
+        <div className="faint" style={{ fontSize: 12.5, marginTop: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <Icon name="lock" size={13} /> 未到解锁时间，所有人（含管理员）均不可见内容
+        </div>
+      </div>
+    )
+  }
+
+  const photos = d.media.filter((m) => m.type === 'image')
+  const audio = d.media.find((m) => m.type === 'audio')
+  const video = d.media.find((m) => m.type === 'video')
+  const mediaClass = photos.length === 1 ? 'one' : photos.length === 2 ? 'two' : 'many'
+  const bodyHtml = d.content ? tiptapToSafeHtml(d.content as TiptapDoc) : ''
+  const isProse = d.type === 'text' || d.type === 'audio'
+
+  return (
+    <div className="entry entry-pad">
+      <div className="entry-head">
+        <span className="entry-type-icon">
+          <Icon name={TYPE_ICON[d.type]} size={17} />
+        </span>
+        <span className="entry-when">
+          {fmtDate(d.recordedAt)} · {fmtTime(d.recordedAt)}
+        </span>
+      </div>
+
+      {bodyHtml ? (
+        <div className={'entry-body' + (isProse ? ' dia' : '')} dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+      ) : (
+        <div className={'entry-body' + (isProse ? ' dia' : '')}>{d.contentText}</div>
+      )}
+
+      {audio && (
+        <>
+          <div
+            className="card card-pad"
+            style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, background: 'var(--surface-2)', boxShadow: 'none', padding: '12px 14px' }}
+          >
+            <span className="entry-type-icon">
+              <Icon name="mic" size={16} />
+            </span>
+            <div style={{ flex: 1, display: 'flex', gap: 3, alignItems: 'center' }}>
+              {Array.from({ length: 26 }).map((_, i) => (
+                <span key={i} style={{ flex: 1, height: 4 + Math.abs(Math.sin(i * 1.7)) * 20, background: 'var(--line-strong)', borderRadius: 2 }} />
+              ))}
+            </div>
+            <span className="num faint" style={{ fontSize: 12 }}>
+              0:{String(audio.duration ?? 0).padStart(2, '0')}
+            </span>
+          </div>
+          {d.contentText && (
+            <div className="faint" style={{ fontSize: 13, marginTop: 8, display: 'flex', gap: 6 }}>
+              <Icon name="text" size={14} style={{ flex: '0 0 auto', marginTop: 2 }} /> 转文字：{d.contentText}
+            </div>
+          )}
+        </>
+      )}
+
+      {photos.length > 0 && (
+        <div className={'entry-media ' + mediaClass}>
+          {photos.slice(0, 6).map((m) => (
+            <Photo key={m.id} label="照片" src={m.url} />
+          ))}
+        </div>
+      )}
+      {video && (
+        <div className="ph" style={{ aspectRatio: '16/9', marginTop: photos.length ? 7 : 13 }}>
+          {video.url ? (
+            <video src={video.url} controls style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ) : (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Icon name="video" size={14} /> 视频 · 转码{video.transcodeStatus === 'done' ? '完成' : '中'}
+            </span>
+          )}
+        </div>
+      )}
+
+      {d.tagIds.length > 0 && (
+        <div className="entry-tags">
+          {d.tagIds.map((t) => (
+            <TagPill key={t} tag={tagMap[t]} />
+          ))}
+        </div>
+      )}
+
+      <div className="entry-foot">
+        <button onClick={() => onLike(d.id)} style={liked ? { color: 'var(--primary)' } : undefined}>
+          <Icon name="heart" size={16} /> {liked ? '心疼了' : '心疼'}
+        </button>
+        <button>
+          <Icon name="comment" size={16} /> 留言
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- 小日历 ---------- */
+function MiniCal({ diaries, selDay, onSel }: { diaries: Diary[]; selDay: string | null; onSel: (k: string | null) => void }) {
+  const now = new Date()
+  const [cursor, setCursor] = useState(new Date(now.getFullYear(), now.getMonth(), 1))
+  const y = cursor.getFullYear()
+  const m = cursor.getMonth()
+  const days = new Date(y, m + 1, 0).getDate()
+  let first = new Date(y, m, 1).getDay()
+  first = first === 0 ? 6 : first - 1 // 周一为首
+  const haveSet = new Set(
+    diaries.map((d) => {
+      const dt = new Date(d.recordedAt)
+      return `${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`
+    }),
+  )
+  const cells: (number | null)[] = []
+  for (let i = 0; i < first; i++) cells.push(null)
+  for (let d = 1; d <= days; d++) cells.push(d)
+  const key = (d: number) => `${y}-${m}-${d}`
+
+  return (
+    <div className="card cal">
+      <div className="cal-head">
+        <button className="icon-btn" style={{ width: 30, height: 30 }} onClick={() => setCursor(new Date(y, m - 1, 1))}>
+          <Icon name="left" size={15} />
+        </button>
+        <span className="my">
+          {y} 年 {MONTH_NAMES[m]}
+        </span>
+        <button className="icon-btn" style={{ width: 30, height: 30 }} onClick={() => setCursor(new Date(y, m + 1, 1))}>
+          <Icon name="right" size={15} />
+        </button>
+      </div>
+      <div className="cal-grid">
+        {WEEKDAYS.map((w) => (
+          <div key={w} className="cal-wd">
+            {w}
+          </div>
+        ))}
+        {cells.map((d, i) =>
+          d === null ? (
+            <div key={'e' + i} />
+          ) : (
+            <button
+              key={d}
+              className={'cal-day' + (haveSet.has(key(d)) ? ' has' : '') + (selDay === key(d) ? ' sel' : '')}
+              onClick={() => onSel(selDay === key(d) ? null : key(d))}
+            >
+              {d}
+            </button>
+          ),
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ---------- 写日记弹窗 ---------- */
+interface UploadedMedia {
+  storageKey: string
+  type: 'image' | 'video' | 'audio'
+  name: string
+}
+
+function ComposeModal({ babyId, tags, onClose, onDone }: { babyId: string; tags: Tag[]; onClose: () => void; onDone: (msg: string) => void }) {
+  const [type, setType] = useState<DiaryType>('text')
+  const [doc, setDoc] = useState<{ json: TiptapDoc | null; text: string }>({ json: null, text: '' })
+  const [sel, setSel] = useState<string[]>([])
+  const [uploaded, setUploaded] = useState<UploadedMedia[]>([])
+  const fileRef = useRef<HTMLInputElement>(null)
+  const { upload, uploading, progress, error } = useUpload(babyId)
+  const create = useCreateDiary(babyId)
+
+  const types: { k: DiaryType; label: string; ic: 'text' | 'image' | 'video' | 'mic' }[] = [
+    { k: 'text', label: '图文', ic: 'text' },
+    { k: 'image', label: '照片', ic: 'image' },
+    { k: 'video', label: '视频', ic: 'video' },
+    { k: 'audio', label: '语音', ic: 'mic' },
+  ]
+
+  const toggleTag = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
+
+  const onFiles = async (files: FileList | null) => {
+    if (!files) return
+    for (const file of Array.from(files)) {
+      try {
+        const r = await upload(file)
+        setUploaded((u) => [...u, { storageKey: r.storageKey, type: r.type, name: file.name }])
+      } catch {
+        onDone('上传失败：' + file.name)
+      }
+    }
+  }
+
+  const canSubmit = doc.text.trim().length > 0 || uploaded.length > 0
+  const submit = () => {
+    if (!canSubmit || create.isPending) return
+    const draft: DiaryDraft = {
+      babyId,
+      type,
+      content: doc.json,
+      contentText: doc.text.trim(),
+      recordedAt: new Date().toISOString(),
+      unlockAt: null,
+      tagIds: sel,
+      mediaKeys: uploaded.map((u) => u.storageKey),
+    }
+    create.mutate(draft, {
+      onSuccess: () => onDone('已记下一条 · ' + fmtDate(draft.recordedAt)),
+      onError: (e) => onDone(e instanceof Error ? e.message : '保存失败'),
+    })
+  }
+
+  return (
+    <Modal
+      title="记一条 · 进一"
+      icon={<Icon name="feather" size={17} />}
+      onClose={onClose}
+      foot={
+        <>
+          <button className="btn btn-ghost" onClick={onClose}>
+            取消
+          </button>
+          <button className="btn btn-primary" onClick={submit} disabled={!canSubmit || create.isPending}>
+            <Icon name="check" size={16} /> {create.isPending ? '保存中…' : '记下来'}
+          </button>
+        </>
+      }
+    >
+      <div className="field">
+        <label>类型</label>
+        <div className="type-pick">
+          {types.map((t) => (
+            <button key={t.k} className={'type-opt' + (type === t.k ? ' on' : '')} onClick={() => setType(t.k)}>
+              <Icon name={t.ic} size={20} />
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="field">
+        <label>{type === 'audio' ? '说点什么（会自动转文字）' : '今天想记下的'}</label>
+        <DiaryEditor onChange={(json, text) => setDoc({ json, text })} placeholder="比如：今天一一第一次自己……" />
+      </div>
+
+      {(type === 'image' || type === 'video') && (
+        <div className="field">
+          <label>{type === 'video' ? '视频' : '照片'}（前端直传 OSS）</label>
+          {uploaded.length > 0 && (
+            <div className="entry-media many" style={{ marginBottom: 10 }}>
+              {uploaded.map((u, i) => (
+                <Photo key={i} label={u.name} style={{ aspectRatio: '1' }} />
+              ))}
+            </div>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept={type === 'video' ? 'video/*' : 'image/*'}
+            multiple
+            hidden
+            onChange={(e) => void onFiles(e.target.files)}
+          />
+          <div className="drop" onClick={() => fileRef.current?.click()}>
+            <Icon name={type === 'video' ? 'video' : 'image'} size={24} style={{ marginBottom: 6 }} />
+            <div style={{ fontSize: 13 }}>
+              {uploading ? `上传中… ${progress}%` : `点击选择${type === 'video' ? '视频' : '照片'} · 自动按 EXIF 拍摄时间排序`}
+            </div>
+          </div>
+          {error && (
+            <div className="faint" style={{ fontSize: 12, marginTop: 6, color: '#a33' }}>
+              {error}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="field" style={{ marginBottom: 4 }}>
+        <label>标签</label>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {tags.map((t) => (
+            <TagPill key={t.id} tag={t} active={sel.includes(t.id)} onClick={() => toggleTag(t.id)} />
+          ))}
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+type ModalKind = 'letters' | 'report' | 'export' | null
+
+/* ---------- 时光轴页 ---------- */
+export function TimelinePage() {
+  const { user } = useAuth()
+  const role = user?.role
+  const { baby, loading: babyLoading } = useCurrentBaby()
+  const { data: diaries, isLoading, isError } = useDiaries(baby?.id)
+  const { data: tags } = useTags(baby?.id)
+  const showToast = useToast()
+  const { signal } = useCompose()
+
+  const [filterTag, setFilterTag] = useState<string | null>(null)
+  const [selDay, setSelDay] = useState<string | null>(null)
+  const [composing, setComposing] = useState(false)
+  const [likes, setLikes] = useState<Record<string, boolean>>({})
+  const [modal, setModal] = useState<ModalKind>(null)
+
+  const tagList = useMemo(() => tags ?? [], [tags])
+  const tagMap = useMemo(() => Object.fromEntries(tagList.map((t) => [t.id, t])), [tagList])
+  const canWrite = role !== 'visitor'
+
+  useEffect(() => {
+    // 订阅全局「写日记」信号（FAB / 快捷键 / 顶栏）→ 打开写日记弹窗
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (signal) setComposing(true)
+  }, [signal])
+
+  const all = useMemo(() => diaries ?? [], [diaries])
+  const filtered = useMemo(
+    () =>
+      all.filter((d) => {
+        if (filterTag && !d.tagIds.includes(filterTag)) return false
+        if (selDay) {
+          const dt = new Date(d.recordedAt)
+          if (selDay !== `${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`) return false
+        }
+        return true
+      }),
+    [all, filterTag, selDay],
+  )
+  const groups = useMemo(() => groupByMonth(filtered), [filtered])
+  const like = (id: string) => setLikes((l) => ({ ...l, [id]: !l[id] }))
+
+  return (
+    <>
+      <HeroHeader />
+      <div className="with-aside">
+        <div>
+          <div
+            className="page-head"
+            style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}
+          >
+            <div>
+              <div className="h-eyebrow">时光轴</div>
+              <h1>一一的每一天</h1>
+              <p>
+                按时间记录进一的图文、视频与语音日记。
+                {canWrite ? '随手记一条，门槛越低越记得久。' : '你以访客身份浏览，仅可阅读。'}
+              </p>
+            </div>
+            {canWrite && (
+              <button className="btn btn-primary" onClick={() => setComposing(true)}>
+                <Icon name="feather" size={16} /> 写日记
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+            <span className={'chip' + (!filterTag ? ' on' : '')} onClick={() => setFilterTag(null)}>
+              全部
+            </span>
+            {tagList.map((t) => (
+              <TagPill key={t.id} tag={t} active={filterTag === t.id} onClick={() => setFilterTag(filterTag === t.id ? null : t.id)} />
+            ))}
+          </div>
+
+          <div className="feature-row">
+            <button className="feature-btn" onClick={() => setModal('letters')}>
+              <span className="fb-ic">
+                <Icon name="mail" size={17} />
+              </span>{' '}
+              写给未来的信
+            </button>
+            <button className="feature-btn" onClick={() => setModal('report')}>
+              <span className="fb-ic">
+                <Icon name="sparkle" size={17} />
+              </span>{' '}
+              AI 月报
+            </button>
+            {role === 'admin' && (
+              <button className="feature-btn" onClick={() => setModal('export')}>
+                <span className="fb-ic">
+                  <Icon name="book" size={17} />
+                </span>{' '}
+                导出 / 印成书
+              </button>
+            )}
+          </div>
+
+          {selDay && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '10px 0', fontSize: 13 }} className="muted">
+              <Icon name="calendar" size={15} /> 已筛选某一天
+              <button className="chip" onClick={() => setSelDay(null)}>
+                清除 ✕
+              </button>
+            </div>
+          )}
+
+          <div style={{ marginTop: 8 }}>
+            {babyLoading || isLoading ? (
+              <div className="muted" style={{ padding: '40px 0', textAlign: 'center' }}>
+                加载中…
+              </div>
+            ) : isError ? (
+              <Empty label="加载失败">连接后端失败，请确认 API 已启动</Empty>
+            ) : groups.length ? (
+              groups.map((g) => (
+                <div key={g.key}>
+                  <div className="month-sep">
+                    <span className="m">{g.label}</span>
+                    <span className="c">{g.items.length} 条</span>
+                    <span className="ln" />
+                  </div>
+                  <div className="tl-flow">
+                    {g.items.map((d) => (
+                      <EntryCard key={d.id} d={d} tagMap={tagMap} onLike={like} liked={!!likes[d.id]} />
+                    ))}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <Empty label="暂无记录">这个筛选下还没有记录</Empty>
+            )}
+          </div>
+        </div>
+
+        <aside className="aside">
+          <MiniCal diaries={all} selDay={selDay} onSel={setSelDay} />
+          <div className="card card-pad">
+            <div className="h-eyebrow" style={{ marginBottom: 10 }}>
+              快捷键
+            </div>
+            <div className="muted" style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 7 }}>
+              <span>
+                <kbd className="num" style={{ background: 'var(--surface-2)', padding: '2px 8px', borderRadius: 6 }}>
+                  C
+                </kbd>{' '}
+                写日记
+              </span>
+              <span>
+                <kbd className="num" style={{ background: 'var(--surface-2)', padding: '2px 8px', borderRadius: 6 }}>
+                  P
+                </kbd>{' '}
+                上传照片
+              </span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {composing && baby && (
+        <ComposeModal
+          babyId={baby.id}
+          tags={tagList}
+          onClose={() => setComposing(false)}
+          onDone={(msg) => {
+            setComposing(false)
+            showToast(msg)
+          }}
+        />
+      )}
+
+      {modal === 'letters' && <LettersModal onClose={() => setModal(null)} />}
+      {modal === 'report' && <ReportModal onClose={() => setModal(null)} />}
+      {modal === 'export' && <ExportModal onClose={() => setModal(null)} />}
+    </>
+  )
+}

@@ -1,0 +1,22 @@
+/* Tailwind v4（CSS-first）。设计 token 由 src/lib/theme.ts 写入 <html> 的 CSS 变量，
+   结构样式见 src/styles/app.css —— 全站以这套 token 为准。 */
+@import 'tailwindcss';
+
+/* 把设计 token 暴露给 Tailwind 工具类（如 bg-surface / text-ink / rounded-[var(--radius)]）。 */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --font-sans: var(--font-ui);
+}
+
+@import './styles/app.css';
