@@ -5,17 +5,18 @@ import { Icon } from '@/components/ui/Icon'
 import { Photo, TagPill, Empty } from '@/components/ui/primitives'
 import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
-import { useAuth } from '@/lib/auth'
+import { useAuth, hasRole } from '@/lib/auth'
 import { useCurrentBaby } from '@/lib/baby'
 import { useCompose } from '@/lib/compose'
-import { useTags } from '@/lib/tags'
+import { useTags, useCreateTag } from '@/lib/tags'
 import { useUpload } from '@/lib/upload'
 import { fmtDate, fmtTime, isLocked, ymd, MONTH_NAMES, WEEKDAYS } from '@/lib/format'
 import { tiptapToSafeHtml } from '@/lib/richtext'
 import type { Diary, DiaryType, Tag, TiptapDoc } from '@/lib/types'
 import { HeroHeader } from '@/components/layout/HeroHeader'
-import { useDiaries, useCreateDiary, type DiaryDraft } from './api'
+import { useDiaries, useCreateDiary, useUpdateDiary, useDeleteDiary, type DiaryDraft, type DiaryPatch } from './api'
 import { DiaryEditor } from './DiaryEditor'
+import { SearchModal } from '@/features/search/SearchModal'
 import { LettersModal } from '@/features/letters/LettersModal'
 import { ReportModal } from '@/features/report/ReportModal'
 import { ExportModal } from '@/features/export/ExportModal'
@@ -51,7 +52,21 @@ function groupByMonth(diaries: Diary[]): MonthGroup[] {
 }
 
 /* ---------- 单条日记卡片 ---------- */
-function EntryCard({ d, tagMap, onLike, liked }: { d: Diary; tagMap: Record<string, Tag>; onLike: (id: string) => void; liked: boolean }) {
+function EntryCard({
+  d,
+  tagMap,
+  editable,
+  onEdit,
+  onDelete,
+  deleting,
+}: {
+  d: Diary
+  tagMap: Record<string, Tag>
+  editable?: boolean
+  onEdit?: () => void
+  onDelete?: () => void
+  deleting?: boolean
+}) {
   if (isLocked(d.unlockAt)) {
     return (
       <div className="entry locked-card entry-pad">
@@ -91,6 +106,29 @@ function EntryCard({ d, tagMap, onLike, liked }: { d: Diary; tagMap: Record<stri
         <span className="entry-when">
           {fmtDate(d.recordedAt)} · {fmtTime(d.recordedAt)}
         </span>
+        {editable && (
+          <span style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
+            <button
+              className="icon-btn"
+              style={{ width: 30, height: 30 }}
+              onClick={onEdit}
+              aria-label="编辑日记"
+              title="编辑日记"
+            >
+              <Icon name="edit" size={15} />
+            </button>
+            <button
+              className="icon-btn"
+              style={{ width: 30, height: 30 }}
+              onClick={onDelete}
+              disabled={deleting}
+              aria-label="删除日记"
+              title="删除日记"
+            >
+              <Icon name="trash" size={15} />
+            </button>
+          </span>
+        )}
       </div>
 
       {bodyHtml ? (
@@ -153,10 +191,11 @@ function EntryCard({ d, tagMap, onLike, liked }: { d: Diary; tagMap: Record<stri
       )}
 
       <div className="entry-foot">
-        <button onClick={() => onLike(d.id)} style={liked ? { color: 'var(--primary)' } : undefined}>
-          <Icon name="heart" size={16} /> {liked ? '心疼了' : '心疼'}
+        {/* 心疼 / 留言为后续功能，暂以占位呈现，避免「点了但不持久」的误导 */}
+        <button disabled title="即将上线">
+          <Icon name="heart" size={16} /> 心疼
         </button>
-        <button>
+        <button disabled title="即将上线">
           <Icon name="comment" size={16} /> 留言
         </button>
       </div>
@@ -228,14 +267,38 @@ interface UploadedMedia {
   name: string
 }
 
-function ComposeModal({ babyId, tags, onClose, onDone }: { babyId: string; tags: Tag[]; onClose: () => void; onDone: (msg: string) => void }) {
-  const [type, setType] = useState<DiaryType>('text')
-  const [doc, setDoc] = useState<{ json: TiptapDoc | null; text: string }>({ json: null, text: '' })
-  const [sel, setSel] = useState<string[]>([])
+function ComposeModal({
+  babyId,
+  tags,
+  editing,
+  onClose,
+  onDone,
+}: {
+  babyId: string
+  tags: Tag[]
+  editing?: Diary
+  onClose: () => void
+  onDone: (msg: string) => void
+}) {
+  const isEdit = !!editing
+  const { user } = useAuth()
+  const canCreateTag = hasRole(user, 'editor')
+  const [type, setType] = useState<DiaryType>(editing?.type ?? 'text')
+  const [doc, setDoc] = useState<{ json: TiptapDoc | null; text: string }>({
+    json: (editing?.content as TiptapDoc | null) ?? null,
+    text: editing?.contentText ?? '',
+  })
+  const [sel, setSel] = useState<string[]>(editing?.tagIds ?? [])
   const [uploaded, setUploaded] = useState<UploadedMedia[]>([])
+  const [uploadErr, setUploadErr] = useState<string | null>(null)
+  const [newTag, setNewTag] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const { upload, uploading, progress, error } = useUpload(babyId)
   const create = useCreateDiary(babyId)
+  const update = useUpdateDiary(babyId)
+  const createTag = useCreateTag(babyId)
+
+  const busy = create.isPending || update.isPending
 
   const types: { k: DiaryType; label: string; ic: 'text' | 'image' | 'video' | 'mic' }[] = [
     { k: 'text', label: '图文', ic: 'text' },
@@ -246,21 +309,53 @@ function ComposeModal({ babyId, tags, onClose, onDone }: { babyId: string; tags:
 
   const toggleTag = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
 
+  const addTag = () => {
+    const name = newTag.trim()
+    if (!name || createTag.isPending) return
+    createTag.mutate(name, {
+      onSuccess: (t) => {
+        setNewTag('')
+        // 创建成功后自动选中新标签（列表由 invalidate 后的查询刷新带回）
+        setSel((s) => (s.includes(t.id) ? s : [...s, t.id]))
+      },
+      onError: (e) => setUploadErr(e instanceof Error ? e.message : '创建标签失败'),
+    })
+  }
+
   const onFiles = async (files: FileList | null) => {
     if (!files) return
+    setUploadErr(null)
     for (const file of Array.from(files)) {
       try {
         const r = await upload(file)
         setUploaded((u) => [...u, { storageKey: r.storageKey, type: r.type, name: file.name }])
       } catch {
-        onDone('上传失败：' + file.name)
+        // 单文件失败仅内联提示；切勿调用 onDone（会关闭弹窗并丢失草稿/标签/已成功上传的媒体）
+        setUploadErr('上传失败：' + file.name)
       }
     }
   }
 
-  const canSubmit = doc.text.trim().length > 0 || uploaded.length > 0
+  // 编辑模式：始终可保存（正文可能本就为空，如纯照片日记，仍允许改标签）。
+  const canSubmit = isEdit ? true : doc.text.trim().length > 0 || uploaded.length > 0
   const submit = () => {
-    if (!canSubmit || create.isPending) return
+    if (!canSubmit || busy) return
+    if (isEdit && editing) {
+      // 仅改正文 + 标签；type / 媒体 / 时间 / 解锁时间保持不变（后端按未传字段保留）。
+      const patch: DiaryPatch = {
+        content: doc.json,
+        contentText: doc.text.trim(),
+        tagIds: sel,
+      }
+      update.mutate(
+        { id: editing.id, patch },
+        {
+          onSuccess: () => onDone('已更新这条记录'),
+          onError: (e) => onDone(e instanceof Error ? e.message : '保存失败'),
+        },
+      )
+      return
+    }
     const draft: DiaryDraft = {
       babyId,
       type,
@@ -279,38 +374,56 @@ function ComposeModal({ babyId, tags, onClose, onDone }: { babyId: string; tags:
 
   return (
     <Modal
-      title="记一条 · 进一"
-      icon={<Icon name="feather" size={17} />}
+      title={isEdit ? '编辑这条记录' : '记一条 · 进一'}
+      icon={<Icon name={isEdit ? 'edit' : 'feather'} size={17} />}
       onClose={onClose}
       foot={
         <>
           <button className="btn btn-ghost" onClick={onClose}>
             取消
           </button>
-          <button className="btn btn-primary" onClick={submit} disabled={!canSubmit || create.isPending}>
-            <Icon name="check" size={16} /> {create.isPending ? '保存中…' : '记下来'}
+          <button className="btn btn-primary" onClick={submit} disabled={!canSubmit || busy}>
+            <Icon name="check" size={16} /> {busy ? '保存中…' : isEdit ? '保存修改' : '记下来'}
           </button>
         </>
       }
     >
-      <div className="field">
-        <label>类型</label>
-        <div className="type-pick">
-          {types.map((t) => (
-            <button key={t.k} className={'type-opt' + (type === t.k ? ' on' : '')} onClick={() => setType(t.k)}>
-              <Icon name={t.ic} size={20} />
-              {t.label}
-            </button>
-          ))}
+      {/* 编辑模式不改类型（类型与已存媒体强绑定），仅创建时可选 */}
+      {!isEdit && (
+        <div className="field">
+          <label>类型</label>
+          <div className="type-pick">
+            {types.map((t) => (
+              <button
+                key={t.k}
+                className={'type-opt' + (type === t.k ? ' on' : '')}
+                onClick={() => {
+                  setType(t.k)
+                  // 切到非媒体类型时清空已传媒体，避免提交出与 type 不符的隐藏媒体
+                  if (t.k !== 'image' && t.k !== 'video') {
+                    setUploaded([])
+                    setUploadErr(null)
+                  }
+                }}
+              >
+                <Icon name={t.ic} size={20} />
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="field">
         <label>{type === 'audio' ? '说点什么（会自动转文字）' : '今天想记下的'}</label>
-        <DiaryEditor onChange={(json, text) => setDoc({ json, text })} placeholder="比如：今天一一第一次自己……" />
+        <DiaryEditor
+          initialContent={editing?.content as TiptapDoc | null}
+          onChange={(json, text) => setDoc({ json, text })}
+          placeholder="比如：今天一一第一次自己……"
+        />
       </div>
 
-      {(type === 'image' || type === 'video') && (
+      {!isEdit && (type === 'image' || type === 'video') && (
         <div className="field">
           <label>{type === 'video' ? '视频' : '照片'}（前端直传 OSS）</label>
           {uploaded.length > 0 && (
@@ -334,11 +447,17 @@ function ComposeModal({ babyId, tags, onClose, onDone }: { babyId: string; tags:
               {uploading ? `上传中… ${progress}%` : `点击选择${type === 'video' ? '视频' : '照片'} · 自动按 EXIF 拍摄时间排序`}
             </div>
           </div>
-          {error && (
+          {(uploadErr || (error && (uploading || uploaded.length > 0))) && (
             <div className="faint" style={{ fontSize: 12, marginTop: 6, color: '#a33' }}>
-              {error}
+              {uploadErr || error}
             </div>
           )}
+        </div>
+      )}
+
+      {isEdit && editing && editing.media.length > 0 && (
+        <div className="faint" style={{ fontSize: 12.5, marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <Icon name="image" size={14} /> 含 {editing.media.length} 个媒体附件 · 编辑正文不影响已有照片/视频
         </div>
       )}
 
@@ -348,7 +467,34 @@ function ComposeModal({ babyId, tags, onClose, onDone }: { babyId: string; tags:
           {tags.map((t) => (
             <TagPill key={t.id} tag={t} active={sel.includes(t.id)} onClick={() => toggleTag(t.id)} />
           ))}
+          {tags.length === 0 && <span className="faint" style={{ fontSize: 13 }}>还没有标签{canCreateTag ? '，在下方新建一个' : ''}</span>}
         </div>
+        {canCreateTag && (
+          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+            <input
+              className="input"
+              style={{ flex: 1 }}
+              value={newTag}
+              onChange={(e) => setNewTag(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  addTag()
+                }
+              }}
+              placeholder="新建标签…"
+              maxLength={20}
+            />
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              onClick={addTag}
+              disabled={!newTag.trim() || createTag.isPending}
+            >
+              <Icon name="plus" size={15} /> {createTag.isPending ? '添加中…' : '添加'}
+            </button>
+          </div>
+        )}
       </div>
     </Modal>
   )
@@ -363,18 +509,33 @@ export function TimelinePage() {
   const { baby, loading: babyLoading } = useCurrentBaby()
   const { data: diaries, isLoading, isError } = useDiaries(baby?.id)
   const { data: tags } = useTags(baby?.id)
+  const deleteDiary = useDeleteDiary(baby?.id)
   const showToast = useToast()
   const { signal } = useCompose()
 
   const [filterTag, setFilterTag] = useState<string | null>(null)
   const [selDay, setSelDay] = useState<string | null>(null)
   const [composing, setComposing] = useState(false)
-  const [likes, setLikes] = useState<Record<string, boolean>>({})
+  const [editingDiary, setEditingDiary] = useState<Diary | null>(null)
+  const [searching, setSearching] = useState(false)
   const [modal, setModal] = useState<ModalKind>(null)
 
   const tagList = useMemo(() => tags ?? [], [tags])
   const tagMap = useMemo(() => Object.fromEntries(tagList.map((t) => [t.id, t])), [tagList])
   const canWrite = role !== 'visitor'
+  // 镜像后端 can_modify：editor+ 可改任意；family 仅改自己创建的；visitor 不可改。
+  // 编辑与删除同权限（后端 PUT/DELETE 都走 can_modify）。
+  const canEditEntry = (d: Diary) =>
+    hasRole(user, 'family') && (hasRole(user, 'editor') || (!!user && d.createdBy === user.id))
+
+  const removeDiary = (d: Diary) => {
+    if (deleteDiary.isPending) return // 防连点
+    if (!window.confirm('确定删除这条日记？删除后不可恢复。')) return
+    deleteDiary.mutate(d.id, {
+      onSuccess: () => showToast('已删除这条记录'),
+      onError: (e) => showToast(e instanceof Error ? e.message : '删除失败'),
+    })
+  }
 
   useEffect(() => {
     // 订阅全局「写日记」信号（FAB / 快捷键 / 顶栏）→ 打开写日记弹窗
@@ -396,7 +557,6 @@ export function TimelinePage() {
     [all, filterTag, selDay],
   )
   const groups = useMemo(() => groupByMonth(filtered), [filtered])
-  const like = (id: string) => setLikes((l) => ({ ...l, [id]: !l[id] }))
 
   return (
     <>
@@ -415,11 +575,16 @@ export function TimelinePage() {
                 {canWrite ? '随手记一条，门槛越低越记得久。' : '你以访客身份浏览，仅可阅读。'}
               </p>
             </div>
-            {canWrite && (
-              <button className="btn btn-primary" onClick={() => setComposing(true)}>
-                <Icon name="feather" size={16} /> 写日记
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button className="btn btn-soft" onClick={() => setSearching(true)} aria-label="搜索日记">
+                <Icon name="search" size={16} /> 搜索
               </button>
-            )}
+              {canWrite && (
+                <button className="btn btn-primary" onClick={() => setComposing(true)}>
+                  <Icon name="feather" size={16} /> 写日记
+                </button>
+              )}
+            </div>
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
@@ -480,7 +645,15 @@ export function TimelinePage() {
                   </div>
                   <div className="tl-flow">
                     {g.items.map((d) => (
-                      <EntryCard key={d.id} d={d} tagMap={tagMap} onLike={like} liked={!!likes[d.id]} />
+                      <EntryCard
+                        key={d.id}
+                        d={d}
+                        tagMap={tagMap}
+                        editable={canEditEntry(d)}
+                        onEdit={() => setEditingDiary(d)}
+                        onDelete={() => removeDiary(d)}
+                        deleting={deleteDiary.isPending}
+                      />
                     ))}
                   </div>
                 </div>
@@ -526,6 +699,21 @@ export function TimelinePage() {
           }}
         />
       )}
+
+      {editingDiary && baby && (
+        <ComposeModal
+          babyId={baby.id}
+          tags={tagList}
+          editing={editingDiary}
+          onClose={() => setEditingDiary(null)}
+          onDone={(msg) => {
+            setEditingDiary(null)
+            showToast(msg)
+          }}
+        />
+      )}
+
+      {searching && baby && <SearchModal babyId={baby.id} onClose={() => setSearching(false)} />}
 
       {modal === 'letters' && <LettersModal onClose={() => setModal(null)} />}
       {modal === 'report' && <ReportModal onClose={() => setModal(null)} />}

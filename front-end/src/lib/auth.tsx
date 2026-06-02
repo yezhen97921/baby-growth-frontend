@@ -123,6 +123,18 @@ export function RequireActive({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
+/** 状态页（/pending、/disabled）守卫：仅放行状态匹配的用户。
+   active → 跳首页（审批通过后点「刷新状态」即自动进入）；未登录 → 跳登录；状态不符 → 跳对应页。 */
+export function RequireStatus({ expect, children }: { expect: 'pending' | 'disabled'; children: ReactNode }) {
+  const { user, loading } = useAuth()
+  const location = useLocation()
+  if (loading) return <FullPageLoader />
+  if (!user) return <Navigate to="/login" state={{ from: location }} replace />
+  if (user.status === 'active') return <Navigate to="/" replace />
+  if (user.status !== expect) return <Navigate to={user.status === 'pending' ? '/pending' : '/disabled'} replace />
+  return <>{children}</>
+}
+
 /** 仅放行达到最低角色的用户（UX 用，后端仍二次校验）。 */
 export function RequireRole({ min, children }: { min: Role; children: ReactNode }) {
   const { user, loading } = useAuth()

@@ -8,22 +8,26 @@ type ShowToast = (message: string) => void
 const ToastContext = createContext<ShowToast>(() => {})
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [msg, setMsg] = useState<string | null>(null)
+  // 带单调自增 id：相同文案连续调用也会改变对象身份，从而重新渲染并重置计时
+  // （否则 setMsg 对相同字符串会 bail-out，导致重复操作无任何反馈）。
+  const [toast, setToast] = useState<{ id: number; msg: string } | null>(null)
 
-  const show = useCallback((m: string) => setMsg(m), [])
+  const show = useCallback((m: string) => {
+    setToast((prev) => ({ id: (prev?.id ?? 0) + 1, msg: m }))
+  }, [])
 
   useEffect(() => {
-    if (!msg) return
-    const t = setTimeout(() => setMsg(null), 2400)
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 2400)
     return () => clearTimeout(t)
-  }, [msg])
+  }, [toast])
 
   return (
     <ToastContext.Provider value={show}>
       {children}
-      {msg && (
+      {toast && (
         <div className="toast">
-          <Icon name="check" size={17} /> {msg}
+          <Icon name="check" size={17} /> {toast.msg}
         </div>
       )}
     </ToastContext.Provider>

@@ -1,17 +1,22 @@
 /* Tiptap 富文本编辑器（产品文档 3.6）。正文存 content(JSON) + content_text(纯文本)。
    纯 SPA 客户端渲染，无 SSR 水合问题。工具条用设计稿 .rt-bar/.rt-btn 样式。 */
 import { useEditor, EditorContent } from '@tiptap/react'
+import type { JSONContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import type { TiptapDoc } from '@/lib/types'
 
 interface DiaryEditorProps {
   placeholder?: string
+  /** 编辑模式下预填的 Tiptap 文档（创建模式留空）。 */
+  initialContent?: TiptapDoc | null
   onChange: (json: TiptapDoc, text: string) => void
 }
 
-export function DiaryEditor({ placeholder, onChange }: DiaryEditorProps) {
+export function DiaryEditor({ placeholder, initialContent, onChange }: DiaryEditorProps) {
   const editor = useEditor({
     extensions: [StarterKit],
+    // TiptapDoc 是本项目领域类型，结构上即 ProseMirror JSON；转换到 Tiptap 的 JSONContent。
+    content: initialContent ? (initialContent as JSONContent) : undefined,
     editorProps: {
       attributes: { class: 'textarea tiptap-content', 'data-placeholder': placeholder ?? '' },
     },

@@ -71,6 +71,14 @@ export function useUpload(babyId: string, ownerType: OwnerType = 'diary') {
         await client.multipartUpload(sts.storageKey, file, {
           progress: (p: number) => setProgress(Math.round(p * 100)),
         })
+        // 直传完成后必须确认落库：后端据此建 Media 记录并下发签名 URL。
+        // 日记/里程碑创建按 storageKey 关联媒体，未确认会被后端判为「未确认媒体」而 422。
+        await api.post('/media/confirm', {
+          babyId,
+          storageKey: sts.storageKey,
+          type: mediaTypeOf(file),
+          ownerType,
+        })
         return { storageKey: sts.storageKey, type: mediaTypeOf(file) }
       } catch (e) {
         const msg = e instanceof Error ? e.message : '上传失败'

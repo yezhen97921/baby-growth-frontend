@@ -7,6 +7,7 @@ import { useAuth, hasRole } from '@/lib/auth'
 import { applyTheme } from '@/lib/theme'
 import { ComposeContext } from '@/lib/compose'
 import { usePendingCount } from '@/features/users/api'
+import { ProfileModal } from '@/features/profile/ProfileModal'
 
 interface NavEntry {
   to: string
@@ -31,6 +32,7 @@ export function Shell() {
   const location = useLocation()
   const [dark, setDark] = useState<boolean>(() => localStorage.getItem(THEME_KEY) === '1')
   const [composeSignal, setComposeSignal] = useState(0)
+  const [profileOpen, setProfileOpen] = useState(false)
 
   const isAdmin = hasRole(user, 'admin')
   const canWrite = !!user && user.status === 'active' && user.role !== 'visitor'
@@ -50,8 +52,11 @@ export function Shell() {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase()
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+      if (e.isComposing) return // IME 组词中不触发
+      const el = e.target as HTMLElement | null
+      const tag = el?.tagName?.toLowerCase()
+      // 含 Tiptap 的 contenteditable 编辑区（ProseMirror 渲染为 div，非 textarea）
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || el?.isContentEditable) return
       if (!canWrite) return
       if (e.key === 'c' || e.key === 'C' || e.key === 'p' || e.key === 'P') bump()
     }
@@ -72,7 +77,7 @@ export function Shell() {
               <div className="brand-mark">一</div>
               <div>
                 <div className="brand-name">进一</div>
-                <div className="brand-sub">成长记录 · SINCE 2024</div>
+                <div className="brand-sub">成长记录 · SINCE 2026</div>
               </div>
             </div>
             {NAV.map((n) => (
@@ -97,6 +102,14 @@ export function Shell() {
               <div className="brand-mark only-mobile">一</div>
               <div className="topbar-title only-mobile">{activeLabel}</div>
               <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button
+                  className="icon-btn"
+                  title="编辑资料"
+                  onClick={() => setProfileOpen(true)}
+                  aria-label="编辑资料"
+                >
+                  <Icon name="settings" size={18} />
+                </button>
                 <button
                   className="icon-btn"
                   title={dark ? '切到亮色' : '切到暗色'}
@@ -133,6 +146,8 @@ export function Shell() {
             <Icon name="feather" size={24} />
           </button>
         )}
+
+        {profileOpen && <ProfileModal onClose={() => setProfileOpen(false)} />}
       </div>
     </ComposeContext.Provider>
   )

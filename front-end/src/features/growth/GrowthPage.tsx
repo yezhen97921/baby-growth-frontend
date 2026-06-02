@@ -6,10 +6,13 @@ import { useState } from 'react'
 import { Icon } from '@/components/ui/Icon'
 import { Empty } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
-import { useAuth } from '@/lib/auth'
+import { useAuth, hasRole } from '@/lib/auth'
 import { useCurrentBaby } from '@/lib/baby'
-import { ageMonths } from '@/lib/format'
-import { useGrowth, useVaccines } from '@/features/growth/api'
+import { ApiError } from '@/lib/api'
+import { ageMonthsExact } from '@/lib/format'
+import { useGrowth, useVaccines, useDeleteGrowth, useUpdateVaccine } from '@/features/growth/api'
+import { GrowthEntryModal } from '@/features/growth/GrowthEntryModal'
+import { VaccineModal } from '@/features/growth/VaccineModal'
 import { WHO, WHO_AGES, METRIC_META } from '@/features/growth/who'
 import type { GrowthMetric, GrowthRecord, Vaccine } from '@/lib/types'
 
@@ -24,7 +27,7 @@ const METRIC_KEYS: GrowthMetric[] = ['height', 'weight', 'head']
 function buildSeries(records: GrowthRecord[], metric: GrowthMetric, birthday: string): SeriesPoint[] {
   return records
     .filter((r) => r.type === metric)
-    .map((r) => ({ age: ageMonths(birthday, r.measureDate), v: r.value }))
+    .map((r) => ({ age: ageMonthsExact(birthday, r.measureDate), v: r.value }))
     .sort((a, b) => a.age - b.age)
 }
 
@@ -95,7 +98,7 @@ function GrowthChart({ metric, baby }: GrowthChartProps) {
             textAnchor="middle"
             style={{ fontFamily: 'var(--font-num)', fontSize: 11, fill: 'var(--ink-faint)' }}
           >
-            {a}
+            {Math.round(a)}
             {i === xTicks.length - 1 ? ' 月' : ''}
           </text>
         ))}
@@ -143,7 +146,7 @@ function GrowthChart({ metric, baby }: GrowthChartProps) {
         </span>
         <span>
           <span className="lg-line" style={{ background: 'var(--primary-soft)', height: 9, borderRadius: 2 }} />{' '}
-          正常区间 (P15–P85)
+          正常区间 (P15–P85 · 参考: 男孩)
         </span>
       </div>
     </div>
@@ -171,20 +174,39 @@ function percentile(metric: GrowthMetric, baby: SeriesPoint[]): string {
 export function GrowthPage() {
   const showToast = useToast()
   const { user } = useAuth()
-  const role = user?.role
   const { baby, loading: babyLoading } = useCurrentBaby()
   const [metric, setMetric] = useState<GrowthMetric>('height')
+  const [showEntry, setShowEntry] = useState(false)
+  const [showVaccine, setShowVaccine] = useState(false)
 
   const { data: growthData, isLoading: growthLoading } = useGrowth(baby?.id)
   const { data: vaccineData } = useVaccines(baby?.id)
+  const deleteGrowth = useDeleteGrowth(baby?.id)
+  const updateVaccine = useUpdateVaccine(baby?.id)
 
-  const canEdit = role === 'admin' || role === 'editor'
+  const canEdit = hasRole(user, 'editor')
+  const onMutationError = (e: unknown) => showToast(e instanceof ApiError ? e.message : '操作失败')
 
   if (babyLoading || growthLoading) {
     return <div className="muted">加载中…</div>
   }
   if (!baby) {
     return <Empty>还没有宝宝档案</Empty>
+  }
+
+  const removeRecord = (record: GrowthRecord) => {
+    if (!window.confirm(`确定删除这条「${METRIC_META[record.type].label}」记录？删除后不可恢复。`)) return
+    deleteGrowth.mutate(record.id, {
+      onSuccess: () => showToast('已删除'),
+      onError: onMutationError,
+    })
+  }
+
+  const toggleVaccine = (v: Vaccine) => {
+    updateVaccine.mutate(
+      { id: v.id, patch: { isDone: !v.isDone } },
+      { onError: onMutationError },
+    )
   }
 
   const records: GrowthRecord[] = growthData ?? []
@@ -202,11 +224,17 @@ export function GrowthPage() {
   }
   const pct = (k: GrowthMetric): string => {
     const s = seriesByMetric[k]
-    return s.length ? `${percentile(k, s)} · 区间内` : '暂无记录'
+    if (!s.length) return '暂无记录'
+    const p = percentile(k, s)
+    const outOfRange = p === '> P85' || p === '< P15'
+    return `${p}${outOfRange ? ' · 需关注' : ' · 区间内'}`
   }
 
   const pendingVax = vaccines.filter((v) => !v.isDone)
   const nextVax = pendingVax[0]
+
+  // 数据明细：按测量日期倒序（最新在前）
+  const sortedRecords = [...records].sort((a, b) => b.measureDate.localeCompare(a.measureDate))
 
   return (
     <div>
@@ -217,10 +245,10 @@ export function GrowthPage() {
         <div>
           <div className="h-eyebrow">成长数据</div>
           <h1>身体里的小曲线</h1>
-          <p>身高 / 体重 / 头围叠加 WHO 标准百分位线，一眼看出进一在区间里的位置。</p>
+          <p>身高 / 体重 / 头围叠加 WHO 标准百分位线，一眼看出进一在区间里的位置。WHO 参考线暂按男孩标准。</p>
         </div>
         {canEdit && (
-          <button className="btn btn-soft" onClick={() => showToast('录入面板（演示）')}>
+          <button className="btn btn-soft" onClick={() => setShowEntry(true)}>
             <Icon name="plus" size={16} /> 录入测量
           </button>
         )}
@@ -266,41 +294,122 @@ export function GrowthPage() {
       <div className="card card-pad" style={{ marginTop: 22 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
           <span className="entry-type-icon">
+            <Icon name="growth" size={16} />
+          </span>
+          <div className="h-title" style={{ fontSize: 18 }}>
+            数据明细
+          </div>
+        </div>
+        {sortedRecords.length === 0 ? (
+          <Empty>还没有测量记录</Empty>
+        ) : (
+          sortedRecords.map((r) => (
+            <div className="vaccine-row" key={r.id}>
+              <span className="v-date num">{r.measureDate}</span>
+              <span className="chip">{METRIC_META[r.type].label}</span>
+              <span style={{ flex: 1 }} className="num">
+                {r.value}
+                <small className="faint"> {METRIC_META[r.type].unit}</small>
+              </span>
+              {canEdit && (
+                <button
+                  className="icon-btn"
+                  aria-label="删除记录"
+                  onClick={() => removeRecord(r)}
+                  disabled={deleteGrowth.isPending}
+                >
+                  <Icon name="trash" size={16} />
+                </button>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="card card-pad" style={{ marginTop: 22 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+          <span className="entry-type-icon">
             <Icon name="syringe" size={16} />
           </span>
           <div className="h-title" style={{ fontSize: 18 }}>
             疫苗提醒
           </div>
-          {nextVax && (
-            <span className="badge todo" style={{ marginLeft: 'auto' }}>
-              下一针：{nextVax.name} · {nextVax.dueDate}
-            </span>
-          )}
-        </div>
-        {vaccines.map((v) => (
-          <div className="vaccine-row" key={v.id}>
-            <span className="v-date num">{v.dueDate.slice(5)}</span>
-            <span
-              style={{
-                flex: 1,
-                color: v.isDone ? 'var(--ink-faint)' : 'var(--ink)',
-                textDecoration: v.isDone ? 'line-through' : 'none',
-              }}
-            >
-              {v.name}
-            </span>
-            {v.isDone ? (
-              <span className="tag" style={{ background: 'var(--surface-2)', color: 'var(--ink-faint)' }}>
-                <Icon name="check" size={13} /> 已接种
-              </span>
-            ) : (
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+            {nextVax && (
               <span className="badge todo">
-                <Icon name="clock" size={12} /> 待接种
+                下一针：{nextVax.name} · {nextVax.dueDate}
               </span>
             )}
+            {canEdit && (
+              <button className="btn btn-soft btn-sm" onClick={() => setShowVaccine(true)}>
+                <Icon name="plus" size={14} /> 新增提醒
+              </button>
+            )}
           </div>
-        ))}
+        </div>
+        {vaccines.length === 0 ? (
+          <Empty>还没有疫苗提醒</Empty>
+        ) : (
+          vaccines.map((v) =>
+            canEdit ? (
+              <button
+                type="button"
+                className="vaccine-row"
+                key={v.id}
+                onClick={() => toggleVaccine(v)}
+                disabled={updateVaccine.isPending}
+                style={{ width: '100%', textAlign: 'left', cursor: 'pointer', background: 'transparent' }}
+                title={v.isDone ? '点击标记为待接种' : '点击标记为已接种'}
+              >
+                <span className="v-date num">{v.dueDate.slice(5)}</span>
+                <span
+                  style={{
+                    flex: 1,
+                    color: v.isDone ? 'var(--ink-faint)' : 'var(--ink)',
+                    textDecoration: v.isDone ? 'line-through' : 'none',
+                  }}
+                >
+                  {v.name}
+                </span>
+                {v.isDone ? (
+                  <span className="tag" style={{ background: 'var(--surface-2)', color: 'var(--ink-faint)' }}>
+                    <Icon name="check" size={13} /> 已接种
+                  </span>
+                ) : (
+                  <span className="badge todo">
+                    <Icon name="clock" size={12} /> 待接种
+                  </span>
+                )}
+              </button>
+            ) : (
+              <div className="vaccine-row" key={v.id}>
+                <span className="v-date num">{v.dueDate.slice(5)}</span>
+                <span
+                  style={{
+                    flex: 1,
+                    color: v.isDone ? 'var(--ink-faint)' : 'var(--ink)',
+                    textDecoration: v.isDone ? 'line-through' : 'none',
+                  }}
+                >
+                  {v.name}
+                </span>
+                {v.isDone ? (
+                  <span className="tag" style={{ background: 'var(--surface-2)', color: 'var(--ink-faint)' }}>
+                    <Icon name="check" size={13} /> 已接种
+                  </span>
+                ) : (
+                  <span className="badge todo">
+                    <Icon name="clock" size={12} /> 待接种
+                  </span>
+                )}
+              </div>
+            ),
+          )
+        )}
       </div>
+
+      {showEntry && <GrowthEntryModal babyId={baby.id} onClose={() => setShowEntry(false)} />}
+      {showVaccine && <VaccineModal babyId={baby.id} onClose={() => setShowVaccine(false)} />}
     </div>
   )
 }

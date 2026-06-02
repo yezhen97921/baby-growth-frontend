@@ -69,7 +69,8 @@ export interface Milestone {
   happenedAt: string
   ageMonths: number | null
   isCustom: boolean
-  media: Media[]
+  /** 后端 MilestoneOut 当前不返回 media；保留为可选，运行时按 undefined 防御。 */
+  media?: Media[]
 }
 
 export interface PlanTask {

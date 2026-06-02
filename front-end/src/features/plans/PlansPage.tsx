@@ -5,13 +5,26 @@ import { useState } from 'react'
 import { Icon } from '@/components/ui/Icon'
 import { Ring, Empty } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
-import { useAuth } from '@/lib/auth'
+import { useAuth, hasRole } from '@/lib/auth'
+import { ApiError } from '@/lib/api'
 import { useCurrentBaby } from '@/lib/baby'
-import { usePlans, useToggleTask } from '@/features/plans/api'
+import { fmtDate } from '@/lib/format'
+import { usePlans, useToggleTask, useAddTask } from '@/features/plans/api'
+import { PlanModal } from '@/features/plans/PlanModal'
 import type { Plan, PlanTask, PlanStatus } from '@/lib/types'
 
 type ShowToast = (message: string) => void
-type ToggleFn = (planId: string, task: PlanTask) => void
+type OnMutationError = (e: unknown) => void
+interface ToggleCallbacks {
+  onSuccess?: () => void
+  onError?: () => void
+}
+type ToggleFn = (planId: string, task: PlanTask, cb?: ToggleCallbacks) => void
+interface AddTaskCallbacks {
+  onSuccess?: () => void
+  onError?: (e: unknown) => void
+}
+type AddTaskFn = (planId: string, title: string, cb?: AddTaskCallbacks) => void
 
 const STATUS_META: Record<PlanStatus, { label: string; cls: string }> = {
   active: { label: '进行中', cls: 'active' },
@@ -22,28 +35,57 @@ const STATUS_META: Record<PlanStatus, { label: string; cls: string }> = {
 interface PlanCardProps {
   plan: Plan
   role: string | undefined
+  canEdit: boolean
   onToggle: ToggleFn
+  onAddTask: AddTaskFn
+  onEdit: (plan: Plan) => void
   showToast: ShowToast
+  onMutationError: OnMutationError
 }
 
-function PlanCard({ plan, role, onToggle, showToast }: PlanCardProps) {
+function PlanCard({ plan, role, canEdit, onToggle, onAddTask, onEdit, showToast, onMutationError }: PlanCardProps) {
   const canCheck = role === 'admin' || role === 'editor'
   const [justId, setJustId] = useState<string | null>(null)
+  const [taskTitle, setTaskTitle] = useState('')
+  const [adding, setAdding] = useState(false)
   const doneCount = plan.tasks.filter((t) => t.isDone).length
   const pct = plan.tasks.length ? doneCount / plan.tasks.length : 0
   const meta = STATUS_META[plan.status]
+
+  const addTask = () => {
+    const title = taskTitle.trim()
+    if (!title || adding) return
+    setAdding(true)
+    onAddTask(plan.id, title, {
+      onSuccess: () => {
+        setTaskTitle('')
+        setAdding(false)
+        showToast('任务已添加')
+      },
+      onError: (e) => {
+        setAdding(false)
+        onMutationError(e)
+      },
+    })
+  }
 
   const toggle = (t: PlanTask) => {
     if (!canCheck) {
       showToast('只有管理员/编辑者可管理计划')
       return
     }
-    if (!t.isDone) {
-      setJustId(t.id)
-      setTimeout(() => setJustId(null), 340)
-      showToast('打卡成功 · ' + t.title)
-    }
-    onToggle(plan.id, t)
+    const markingDone = !t.isDone
+    // 成功后才显示打卡动画与 toast；失败时给出错误提示（避免「假成功」）
+    onToggle(plan.id, t, {
+      onSuccess: () => {
+        if (markingDone) {
+          setJustId(t.id)
+          setTimeout(() => setJustId(null), 340)
+          showToast('打卡成功 · ' + t.title)
+        }
+      },
+      onError: () => showToast('打卡失败，请重试'),
+    })
   }
 
   return (
@@ -56,8 +98,13 @@ function PlanCard({ plan, role, onToggle, showToast }: PlanCardProps) {
             {plan.sub} · {doneCount}/{plan.tasks.length} 已完成
           </div>
         </div>
-        <div className="plan-status">
+        <div className="plan-status" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className={'badge ' + meta.cls}>{meta.label}</span>
+          {canEdit && (
+            <button className="icon-btn" onClick={() => onEdit(plan)} aria-label="编辑计划">
+              <Icon name="edit" size={16} />
+            </button>
+          )}
         </div>
       </div>
       <div className="tasks">
@@ -71,10 +118,33 @@ function PlanCard({ plan, role, onToggle, showToast }: PlanCardProps) {
               <Icon name="check" size={15} />
             </button>
             <span className="task-title">{t.title}</span>
-            {t.isDone && t.doneAt && <span className="task-when">{t.doneAt}</span>}
+            {t.isDone && t.doneAt && <span className="task-when">{fmtDate(t.doneAt)}</span>}
           </div>
         ))}
       </div>
+      {canEdit && (
+        <form
+          className="card-pad"
+          style={{ display: 'flex', gap: 8, borderTop: '1px solid var(--line)' }}
+          onSubmit={(e) => {
+            e.preventDefault()
+            addTask()
+          }}
+        >
+          <input
+            className="input"
+            style={{ flex: 1 }}
+            value={taskTitle}
+            onChange={(e) => setTaskTitle(e.target.value)}
+            placeholder="添加任务…"
+            maxLength={80}
+            disabled={adding}
+          />
+          <button className="btn btn-soft btn-sm" type="submit" disabled={adding || !taskTitle.trim()}>
+            <Icon name="plus" size={15} /> 添加任务
+          </button>
+        </form>
+      )}
       {plan.status === 'done' && plan.reviewNote && (
         <div className="card-pad" style={{ borderTop: '1px solid var(--line)', background: 'var(--surface-2)' }}>
           <div className="h-eyebrow" style={{ marginBottom: 6 }}>
@@ -92,11 +162,26 @@ function PlanCard({ plan, role, onToggle, showToast }: PlanCardProps) {
 interface PlansProps {
   plans: Plan[]
   role: string | undefined
+  canEdit: boolean
   onToggle: ToggleFn
+  onAddTask: AddTaskFn
+  onCreate: () => void
+  onEdit: (plan: Plan) => void
   showToast: ShowToast
+  onMutationError: OnMutationError
 }
 
-function Plans({ plans, role, onToggle, showToast }: PlansProps) {
+function Plans({
+  plans,
+  role,
+  canEdit,
+  onToggle,
+  onAddTask,
+  onCreate,
+  onEdit,
+  showToast,
+  onMutationError,
+}: PlansProps) {
   const total = plans.reduce((a, p) => a + p.tasks.length, 0)
   const done = plans.reduce((a, p) => a + p.tasks.filter((t) => t.isDone).length, 0)
   return (
@@ -105,6 +190,11 @@ function Plans({ plans, role, onToggle, showToast }: PlansProps) {
         <div className="h-eyebrow">学习计划</div>
         <h1>主动陪他长大</h1>
         <p>把「希望陪他做到的事」拆成阶段计划与任务，打卡即更新完成率。比被动记录多一份主动规划。</p>
+        {canEdit && (
+          <button className="btn btn-primary" onClick={onCreate} style={{ marginTop: 12 }}>
+            <Icon name="plus" size={16} /> 新建计划
+          </button>
+        )}
       </div>
 
       <div className="metric-cards" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
@@ -125,27 +215,81 @@ function Plans({ plans, role, onToggle, showToast }: PlansProps) {
         </div>
       </div>
 
-      {plans.map((p) => (
-        <PlanCard key={p.id} plan={p} role={role} onToggle={onToggle} showToast={showToast} />
-      ))}
+      {plans.length === 0 ? (
+        <Empty>还没有学习计划</Empty>
+      ) : (
+        plans.map((p) => (
+          <PlanCard
+            key={p.id}
+            plan={p}
+            role={role}
+            canEdit={canEdit}
+            onToggle={onToggle}
+            onAddTask={onAddTask}
+            onEdit={onEdit}
+            showToast={showToast}
+            onMutationError={onMutationError}
+          />
+        ))
+      )}
     </div>
   )
 }
 
+type ModalState = { mode: 'create' } | { mode: 'edit'; plan: Plan } | null
+
 export function PlansPage() {
   const { user } = useAuth()
   const role = user?.role
+  const canEdit = hasRole(user, 'editor')
   const showToast = useToast()
+  const [modal, setModal] = useState<ModalState>(null)
   const { baby, loading: babyLoading } = useCurrentBaby()
   const { data: plans, isLoading: plansLoading } = usePlans(baby?.id)
   const toggle = useToggleTask(baby?.id)
+  const addTask = useAddTask(baby?.id)
 
   if (babyLoading || plansLoading) return <div className="muted">加载中…</div>
-  if (!plans || plans.length === 0) return <Empty>还没有学习计划</Empty>
+  if (!baby) return <Empty>请先创建宝宝档案</Empty>
 
-  const onToggle: ToggleFn = (planId, task) => {
-    toggle.mutate({ planId, taskId: task.id, done: !task.isDone })
+  const onMutationError: OnMutationError = (e) =>
+    showToast(e instanceof ApiError ? e.message : '操作失败')
+
+  const onToggle: ToggleFn = (planId, task, cb) => {
+    toggle.mutate(
+      { planId, taskId: task.id, done: !task.isDone },
+      { onSuccess: () => cb?.onSuccess?.(), onError: () => cb?.onError?.() },
+    )
   }
 
-  return <Plans plans={plans} role={role} onToggle={onToggle} showToast={showToast} />
+  const onAddTask: AddTaskFn = (planId, title, cb) => {
+    addTask.mutate(
+      { planId, title },
+      { onSuccess: () => cb?.onSuccess?.(), onError: (e) => cb?.onError?.(e) },
+    )
+  }
+
+  return (
+    <>
+      <Plans
+        plans={plans ?? []}
+        role={role}
+        canEdit={canEdit}
+        onToggle={onToggle}
+        onAddTask={onAddTask}
+        onCreate={() => setModal({ mode: 'create' })}
+        onEdit={(plan) => setModal({ mode: 'edit', plan })}
+        showToast={showToast}
+        onMutationError={onMutationError}
+      />
+      {modal && (
+        <PlanModal
+          mode={modal.mode}
+          babyId={baby.id}
+          plan={modal.mode === 'edit' ? modal.plan : undefined}
+          onClose={() => setModal(null)}
+        />
+      )}
+    </>
+  )
 }

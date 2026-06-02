@@ -31,3 +31,6 @@ htmlcov/
 # 导出/备份产物
 export.zip
 *.sql.gz
+
+# 本地 Claude Code 工具配置/会话数据
+.claude/

@@ -75,6 +75,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<{ data: T; 
 
   // 非信封响应（如 fastapi-users 直接返回 204/JSON）
   if (res.ok) return { data: (body as unknown as T) ?? (undefined as unknown as T) }
+
+  // fastapi-users / FastAPI 默认错误体形如 { detail: string | {code,reason} | [{msg,...}] }，
+  // 还原真实 code/message，避免一律退化成「请求失败（400）」（如注册重邮、密码太弱）。
+  const detail = (body as { detail?: unknown } | null)?.detail
+  if (typeof detail === 'string') {
+    throw new ApiError(detail, detail, res.status)
+  }
+  if (Array.isArray(detail)) {
+    const msg =
+      detail
+        .map((e) => (e as { msg?: string })?.msg)
+        .filter(Boolean)
+        .join('；') || `请求失败（${res.status}）`
+    throw new ApiError('VALIDATION', msg, res.status, detail)
+  }
+  if (detail && typeof detail === 'object') {
+    const d = detail as { code?: string; reason?: string }
+    throw new ApiError(d.code || 'INTERNAL', d.reason || d.code || `请求失败（${res.status}）`, res.status)
+  }
   throw new ApiError('INTERNAL', `请求失败（${res.status}）`, res.status)
 }
 

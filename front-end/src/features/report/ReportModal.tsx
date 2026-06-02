@@ -2,20 +2,44 @@
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { Photo } from '@/components/ui/primitives'
+import { useToast } from '@/components/ui/Toast'
+import { ApiError } from '@/lib/api'
+import { useAuth, hasRole } from '@/lib/auth'
 import { useCurrentBaby } from '@/lib/baby'
-import { useReport } from '@/features/report/api'
+import { useReport, useRegenerateReport } from '@/features/report/api'
 
 function currentPeriod(now: Date = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
 
 export function ReportModal({ onClose }: { onClose: () => void }) {
+  const showToast = useToast()
+  const { user } = useAuth()
+  const canEdit = hasRole(user, 'editor')
   const { baby } = useCurrentBaby()
   const period = currentPeriod()
-  const { data: report, isLoading, refetch } = useReport(baby?.id, 'monthly', period)
+  const { data: report, isLoading, isError, refetch } = useReport(baby?.id, 'monthly', period)
+  const regenerate = useRegenerateReport()
 
   const gen = isLoading || report?.status === 'pending'
+  const failed = report?.status === 'failed'
   const content = report?.content ?? null
+
+  // 重新生成：先软删缓存（POST），成功后 refetch 触发后端重新生成。
+  // report.id 仅在报告加载后存在；加载中 / 生成中 / 重新生成中均禁用。
+  const reportId = report?.id
+  const regenerating = regenerate.isPending
+  const canRegenerate = canEdit && !!reportId && !gen && !regenerating
+
+  const onRegenerate = async () => {
+    if (!reportId) return
+    try {
+      await regenerate.mutateAsync(reportId)
+      await refetch()
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : '操作失败')
+    }
+  }
 
   const narrative = content?.narrative ?? ''
   const babyAge = content?.babyAge ?? ''
@@ -36,9 +60,11 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
           <span className="muted" style={{ fontSize: 12, marginRight: 'auto' }}>
             由 AI 基于本月记录生成 · 结果已缓存
           </span>
-          <button className="btn btn-ghost" onClick={() => void refetch()} disabled={gen}>
-            <Icon name="sparkle" size={15} /> 重新生成
-          </button>
+          {canEdit && (
+            <button className="btn btn-ghost" onClick={() => void onRegenerate()} disabled={!canRegenerate}>
+              <Icon name="sparkle" size={15} /> {regenerating ? '重新生成中…' : '重新生成'}
+            </button>
+          )}
         </>
       }
     >
@@ -67,6 +93,15 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
           </div>
           <div className="muted" style={{ fontSize: 13, textAlign: 'center', marginTop: 4 }}>
             <Icon name="sparkle" size={14} /> 正在阅读本月 5 条记录、11 张照片,生成小结…
+          </div>
+        </div>
+      ) : isError || failed ? (
+        // 重试入口复用底栏的「重新生成」按钮（编辑及以上角色可见、gen=false 时可用），此处仅给出错误说明，避免双按钮
+        <div className="muted" style={{ textAlign: 'center', padding: '32px 8px' }}>
+          <Icon name="sparkle" size={20} />
+          <div style={{ marginTop: 10 }}>
+            {failed ? '月报生成失败' : '月报加载失败'}
+            {canRegenerate ? '，请点下方「重新生成」重试' : '，请稍后重试'}
           </div>
         </div>
       ) : (

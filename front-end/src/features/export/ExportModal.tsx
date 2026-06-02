@@ -1,5 +1,5 @@
 /* PDF 导出 / 印成书（移植自设计稿 features.jsx ExportModal）。 */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { Photo } from '@/components/ui/primitives'
@@ -19,17 +19,30 @@ export function ExportModal({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('book')
   const [prog, setProg] = useState(0)
   const [exporting, setExporting] = useState(false)
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // 卸载（关闭弹窗）时清理计时器，避免泄漏与卸载后误弹「已就绪」toast。
+  useEffect(
+    () => () => {
+      if (intervalRef.current) clearInterval(intervalRef.current)
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    },
+    [],
+  )
 
   const runExport = () => {
+    if (intervalRef.current) clearInterval(intervalRef.current)
+    if (timeoutRef.current) clearTimeout(timeoutRef.current)
     setExporting(true)
     setProg(0)
     let p = 0
-    const t = setInterval(() => {
+    intervalRef.current = setInterval(() => {
       p += Math.random() * 22 + 8
       if (p >= 100) {
         p = 100
-        clearInterval(t)
-        setTimeout(() => {
+        if (intervalRef.current) clearInterval(intervalRef.current)
+        timeoutRef.current = setTimeout(() => {
           setExporting(false)
           showToast('export.zip 已就绪 · 已开始下载')
         }, 350)

@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon'
 import { Avatar } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
 import { useAuth } from '@/lib/auth'
+import { ApiError } from '@/lib/api'
 import { ymd } from '@/lib/format'
 import {
   useUsers,
@@ -51,14 +52,16 @@ function initialOf(u: User): string {
 interface RoleSelectProps {
   value: Role
   onChange: (value: Role) => void
+  disabled?: boolean
 }
 
-function RoleSelect({ value, onChange }: RoleSelectProps) {
+function RoleSelect({ value, onChange, disabled }: RoleSelectProps) {
   return (
     <select
       className="select"
       style={{ width: 'auto', padding: '8px 34px 8px 13px', fontSize: 13 }}
       value={value}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.value as Role)}
     >
       {ROLE_KEYS.map((r) => (
@@ -99,11 +102,7 @@ export function UsersPage() {
   const active = users.filter((u) => u.status === 'active')
   const disabled = users.filter((u) => u.status === 'disabled')
 
-  const onApprove = (id: string, role: Role) => approveUser.mutate({ id, role })
-  const onReject = (id: string) => rejectUser.mutate(id)
-  const onSetRole = (id: string, role: Role) => setUserRole.mutate({ id, role })
-  const onRestore = (id: string) => setUserRole.mutate({ id, status: 'active' })
-  const onDisable = (id: string) => disableUser.mutate(id)
+  const onMutationError = (e: unknown) => showToast(e instanceof ApiError ? e.message : '操作失败')
 
   if (!isAdmin) {
     return (
@@ -183,19 +182,28 @@ export function UsersPage() {
               />
               <button
                 className="btn btn-primary btn-sm"
+                disabled={approveUser.isPending && approveUser.variables?.id === u.id}
                 onClick={() => {
                   const role = pendingRole[u.id] || 'visitor'
-                  onApprove(u.id, role)
-                  showToast(u.name + ' 已通过 · ' + ROLE_META[role].label)
+                  approveUser.mutate(
+                    { id: u.id, role },
+                    {
+                      onSuccess: () => showToast(u.name + ' 已通过 · ' + ROLE_META[role].label),
+                      onError: onMutationError,
+                    },
+                  )
                 }}
               >
                 <Icon name="check" size={15} /> 通过
               </button>
               <button
                 className="btn btn-ghost btn-sm"
+                disabled={rejectUser.isPending && rejectUser.variables === u.id}
                 onClick={() => {
-                  onReject(u.id)
-                  showToast('已拒绝 ' + u.name)
+                  rejectUser.mutate(u.id, {
+                    onSuccess: () => showToast('已拒绝 ' + u.name),
+                    onError: onMutationError,
+                  })
                 }}
               >
                 拒绝
@@ -233,16 +241,28 @@ export function UsersPage() {
                 <>
                   <RoleSelect
                     value={u.role}
+                    disabled={
+                      (setUserRole.isPending && setUserRole.variables?.id === u.id) ||
+                      (disableUser.isPending && disableUser.variables === u.id)
+                    }
                     onChange={(v) => {
-                      onSetRole(u.id, v)
-                      showToast(u.name + ' → ' + ROLE_META[v].label)
+                      setUserRole.mutate(
+                        { id: u.id, role: v },
+                        {
+                          onSuccess: () => showToast(u.name + ' → ' + ROLE_META[v].label),
+                          onError: onMutationError,
+                        },
+                      )
                     }}
                   />
                   <button
                     className="btn btn-ghost btn-sm"
+                    disabled={disableUser.isPending && disableUser.variables === u.id}
                     onClick={() => {
-                      onDisable(u.id)
-                      showToast('已停用 ' + u.name)
+                      disableUser.mutate(u.id, {
+                        onSuccess: () => showToast('已停用 ' + u.name),
+                        onError: onMutationError,
+                      })
                     }}
                   >
                     停用
@@ -269,9 +289,15 @@ export function UsersPage() {
               <button
                 className="btn btn-soft btn-sm"
                 style={{ marginLeft: 'auto' }}
+                disabled={setUserRole.isPending && setUserRole.variables?.id === u.id}
                 onClick={() => {
-                  onRestore(u.id)
-                  showToast('已恢复 ' + u.name)
+                  setUserRole.mutate(
+                    { id: u.id, status: 'active' },
+                    {
+                      onSuccess: () => showToast('已恢复 ' + u.name),
+                      onError: onMutationError,
+                    },
+                  )
                 }}
               >
                 恢复

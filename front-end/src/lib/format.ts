@@ -24,6 +24,11 @@ export function ageMonths(birthday: string, at: string): number {
   return monthsBetween(birthday, at)
 }
 
+/** 精确月龄（含天数小数），用于成长曲线横坐标定位（避免整月取整使曲线失真）。 */
+export function ageMonthsExact(birthday: string, at: string): number {
+  return (parse(at).getTime() - parse(birthday).getTime()) / (1000 * 60 * 60 * 24 * 30.4375)
+}
+
 export function ageString(birthday: string, at: string): string {
   const m = monthsBetween(birthday, at)
   const y = Math.floor(m / 12)
@@ -35,14 +40,15 @@ export function ageString(birthday: string, at: string): string {
 
 /** "m 个月" 或 "y 岁 m 个月"。 */
 export function ageLabel(months: number): string {
-  if (months < 12) return `${months} 个月`
-  const y = Math.floor(months / 12)
-  const mm = months % 12
+  const m = Math.max(0, months) // 防御 happenedAt 早于生日时出现负月龄（如「-3 个月」）
+  if (m < 12) return `${m} 个月`
+  const y = Math.floor(m / 12)
+  const mm = m % 12
   return `${y} 岁${mm ? ` ${mm} 个月` : ''}`
 }
 
 export function fmtDate(iso: string): string {
-  const d = new Date(iso)
+  const d = parse(iso) // 经 parse() 把纯日期串按本地午夜解析，避免负时区差一天
   return `${d.getMonth() + 1} 月 ${d.getDate()} 日`
 }
 
@@ -52,12 +58,17 @@ export function fmtTime(iso: string): string {
 }
 
 export function weekdayCN(iso: string): string {
-  return WEEKDAY_CN[new Date(iso).getDay()]
+  return WEEKDAY_CN[parse(iso).getDay()]
 }
 
 export function ymd(iso: string): string {
-  const d = new Date(iso)
+  const d = parse(iso)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** 仅取年份（与 fmtDate/ymd 一致地按本地午夜解析纯日期串）。 */
+export function fmtYear(iso: string): string {
+  return String(parse(iso).getFullYear())
 }
 
 export interface UntilResult {

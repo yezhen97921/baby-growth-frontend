@@ -29,3 +29,30 @@ export function useCreateMilestone(babyId: string | undefined) {
     },
   })
 }
+
+/** 里程碑可编辑字段（部分更新）。注意：绝不携带 babyId 以外的归属字段。 */
+export interface MilestonePatch {
+  title?: string
+  happenedAt?: string
+}
+
+export function useUpdateMilestone(babyId: string | undefined) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: MilestonePatch }) =>
+      api.put<Milestone>(`/milestones/${id}`, patch),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['milestones', babyId] })
+    },
+  })
+}
+
+export function useDeleteMilestone(babyId: string | undefined) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.del<{ id: string }>(`/milestones/${id}`),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['milestones', babyId] })
+    },
+  })
+}
