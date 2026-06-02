@@ -4,8 +4,14 @@
    - 内嵌 antd <App> 以提供 message/modal/notification 的上下文（见 useApp）。 */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { App as AntApp, ConfigProvider } from 'antd'
+import zhCN from 'antd/locale/zh_CN'
+import dayjs from 'dayjs'
+import 'dayjs/locale/zh-cn'
 import { applyTheme } from '@/lib/theme'
 import { buildAntdTheme } from '@/lib/antdTheme'
+
+// antd 组件与 DatePicker 文案统一中文
+dayjs.locale('zh-cn')
 
 const THEME_KEY = 'bgp-dark'
 
@@ -29,7 +35,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <DarkContext.Provider value={value}>
-      <ConfigProvider theme={buildAntdTheme(dark)}>
+      <ConfigProvider theme={buildAntdTheme(dark)} locale={zhCN}>
         <AntApp>{children}</AntApp>
       </ConfigProvider>
     </DarkContext.Provider>
