@@ -6,7 +6,6 @@ import './index.css'
 import App from './App'
 import { queryClient } from '@/lib/queryClient'
 import { AuthProvider } from '@/lib/auth'
-import { ToastProvider } from '@/components/ui/Toast'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import { applyTheme } from '@/lib/theme'
 
@@ -19,9 +18,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <AuthProvider>
           <ThemeProvider>
-            <ToastProvider>
-              <App />
-            </ToastProvider>
+            <App />
           </ThemeProvider>
         </AuthProvider>
       </BrowserRouter>

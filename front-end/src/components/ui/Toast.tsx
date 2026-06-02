@@ -1,41 +1,18 @@
-/* 轻量 toast（移植自设计稿 .toast 样式 + useToast 行为）。 */
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
-import { Icon } from './Icon'
+/* Toast 适配层：保留既有 useToast() API，底层改用 antd message（已主题化、
+   运行在 ThemeProvider 内的 antd <App> 上下文中，自动继承明暗主题与定位）。
+   迁移到 antd 后不再需要自研 ToastProvider —— 上下文由 antd <App> 提供。 */
+import { useCallback } from 'react'
+import { App } from 'antd'
 
 type ShowToast = (message: string) => void
 
-const ToastContext = createContext<ShowToast>(() => {})
-
-export function ToastProvider({ children }: { children: ReactNode }) {
-  // 带单调自增 id：相同文案连续调用也会改变对象身份，从而重新渲染并重置计时
-  // （否则 setMsg 对相同字符串会 bail-out，导致重复操作无任何反馈）。
-  const [toast, setToast] = useState<{ id: number; msg: string } | null>(null)
-
-  const show = useCallback((m: string) => {
-    setToast((prev) => ({ id: (prev?.id ?? 0) + 1, msg: m }))
-  }, [])
-
-  useEffect(() => {
-    if (!toast) return
-    const t = setTimeout(() => setToast(null), 2400)
-    return () => clearTimeout(t)
-  }, [toast])
-
-  return (
-    <ToastContext.Provider value={show}>
-      {children}
-      {toast && (
-        <div className="toast">
-          <Icon name="check" size={17} /> {toast.msg}
-        </div>
-      )}
-    </ToastContext.Provider>
-  )
-}
-
-// hook 与 Provider 同文件维护（非组件导出会触发 fast-refresh 警告）
-// eslint-disable-next-line react-refresh/only-export-components
+/** 显示一条轻量提示（成功态）。调用点须位于 ThemeProvider 的 antd <App> 子树内。 */
 export function useToast(): ShowToast {
-  return useContext(ToastContext)
+  const { message } = App.useApp()
+  return useCallback(
+    (msg: string) => {
+      void message.open({ type: 'success', content: msg })
+    },
+    [message],
+  )
 }
