@@ -76,7 +76,7 @@ interface Preset {
 const FONT_SANS =
   '-apple-system, BlinkMacSystemFont, "SF Pro SC", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif'
 
-const PRESET: Preset = {
+export const PRESET: Preset = {
   name: '净白 · 商店',
   primary: '#2f9e60',
   accent: '#f1812e',

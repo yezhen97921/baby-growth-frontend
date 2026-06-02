@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { useAuth, hasRole } from '@/lib/auth'
-import { applyTheme } from '@/lib/theme'
+import { useDarkMode } from '@/components/ThemeProvider'
 import { ComposeContext } from '@/lib/compose'
 import { usePendingCount } from '@/features/users/api'
 import { ProfileModal } from '@/features/profile/ProfileModal'
@@ -24,24 +24,17 @@ const NAV: NavEntry[] = [
   { to: '/users', label: '用户管理', icon: 'users' },
 ]
 
-const THEME_KEY = 'bgp-dark'
-
 export function Shell() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const [dark, setDark] = useState<boolean>(() => localStorage.getItem(THEME_KEY) === '1')
+  const { dark, setDark } = useDarkMode()
   const [composeSignal, setComposeSignal] = useState(0)
   const [profileOpen, setProfileOpen] = useState(false)
 
   const isAdmin = hasRole(user, 'admin')
   const canWrite = !!user && user.status === 'active' && user.role !== 'visitor'
   const { data: pendingCount = 0 } = usePendingCount(isAdmin)
-
-  useEffect(() => {
-    applyTheme({ dark })
-    localStorage.setItem(THEME_KEY, dark ? '1' : '0')
-  }, [dark])
 
   const bump = useCallback(() => {
     navigate('/timeline')

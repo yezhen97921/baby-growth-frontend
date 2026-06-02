@@ -7,9 +7,10 @@ import App from './App'
 import { queryClient } from '@/lib/queryClient'
 import { AuthProvider } from '@/lib/auth'
 import { ToastProvider } from '@/components/ui/Toast'
+import { ThemeProvider } from '@/components/ThemeProvider'
 import { applyTheme } from '@/lib/theme'
 
-// 首屏先应用主题，避免无样式闪烁。
+// 首屏先应用主题，避免无样式闪烁（ThemeProvider 挂载后接管后续同步）。
 applyTheme({ dark: localStorage.getItem('bgp-dark') === '1' })
 
 createRoot(document.getElementById('root')!).render(
@@ -17,9 +18,11 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthProvider>
-          <ToastProvider>
-            <App />
-          </ToastProvider>
+          <ThemeProvider>
+            <ToastProvider>
+              <App />
+            </ToastProvider>
+          </ThemeProvider>
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
