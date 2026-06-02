@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Alert, Button, Input } from 'antd'
 import { Icon } from '@/components/ui/Icon'
 import { useAuth } from '@/lib/auth'
 import { ApiError } from '@/lib/api'
@@ -26,14 +27,7 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
 }
 
 function ErrorNote({ msg }: { msg: string }) {
-  return (
-    <div
-      className="letter-sealed-note"
-      style={{ background: 'color-mix(in oklab, #d14343 12%, var(--surface-2))', color: '#a33', marginBottom: 16 }}
-    >
-      <Icon name="lock" size={16} style={{ flex: '0 0 auto', marginTop: 1 }} /> {msg}
-    </div>
-  )
+  return <Alert type="error" showIcon message={msg} style={{ marginBottom: 16 }} />
 }
 
 export function LoginPage() {
@@ -71,11 +65,9 @@ export function LoginPage() {
       >
         <div className="field">
           <label>邮箱</label>
-          <input
-            className="input"
+          <Input
             type="email"
             autoComplete="email"
-            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
@@ -83,19 +75,16 @@ export function LoginPage() {
         </div>
         <div className="field">
           <label>密码</label>
-          <input
-            className="input"
-            type="password"
+          <Input.Password
             autoComplete="current-password"
-            required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
           />
         </div>
-        <button className="btn btn-primary" type="submit" disabled={busy} style={{ width: '100%' }}>
-          {busy ? '登录中…' : '登录'}
-        </button>
+        <Button type="primary" htmlType="submit" block loading={busy}>
+          登录
+        </Button>
       </form>
       <p className="muted" style={{ fontSize: 13.5, textAlign: 'center', marginTop: 18, marginBottom: 0 }}>
         还没有账号？<Link to="/register" style={{ color: 'var(--primary)', fontWeight: 600 }}>注册申请</Link>
@@ -151,15 +140,13 @@ export function RegisterPage() {
       >
         <div className="field">
           <label>称呼（如：奶奶 / 小姨）</label>
-          <input className="input" required value={name} onChange={(e) => setName(e.target.value)} placeholder="你的称呼" />
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="你的称呼" />
         </div>
         <div className="field">
           <label>邮箱</label>
-          <input
-            className="input"
+          <Input
             type="email"
             autoComplete="email"
-            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
@@ -167,20 +154,17 @@ export function RegisterPage() {
         </div>
         <div className="field">
           <label>密码</label>
-          <input
-            className="input"
-            type="password"
+          <Input.Password
             autoComplete="new-password"
-            required
             minLength={8}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="至少 8 位"
           />
         </div>
-        <button className="btn btn-primary" type="submit" disabled={busy} style={{ width: '100%' }}>
-          {busy ? '提交中…' : '提交注册申请'}
-        </button>
+        <Button type="primary" htmlType="submit" block loading={busy}>
+          提交注册申请
+        </Button>
       </form>
       <p className="muted" style={{ fontSize: 13.5, textAlign: 'center', marginTop: 18, marginBottom: 0 }}>
         已有账号？<Link to="/login" style={{ color: 'var(--primary)', fontWeight: 600 }}>去登录</Link>
@@ -197,12 +181,12 @@ function StatusPage({ title, subtitle, note }: { title: string; subtitle: string
         <Icon name="lock" size={16} style={{ flex: '0 0 auto', marginTop: 1 }} /> {note}
       </div>
       <div style={{ display: 'flex', gap: 10 }}>
-        <button className="btn btn-soft" style={{ flex: 1 }} onClick={() => void refresh()}>
+        <Button block onClick={() => void refresh()}>
           刷新状态
-        </button>
-        <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => void logout()}>
+        </Button>
+        <Button block onClick={() => void logout()}>
           退出登录
-        </button>
+        </Button>
       </div>
     </AuthShell>
   )

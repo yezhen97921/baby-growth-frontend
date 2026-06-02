@@ -1,6 +1,7 @@
 /* 编辑个人资料：仅改称呼（name）。PATCH /api/users/me（fastapi-users 非信封端点）。
    ⚠️ 不含 role/status——角色/状态只由管理员审批接口变更（自助更新入参不得越权）。 */
 import { useState } from 'react'
+import { Alert, Button, Input } from 'antd'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'
@@ -42,23 +43,16 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
       maxWidth={420}
       foot={
         <>
-          <button className="btn btn-ghost" onClick={onClose} disabled={busy}>
+          <Button onClick={onClose} disabled={busy}>
             取消
-          </button>
-          <button className="btn btn-primary" onClick={() => void submit()} disabled={busy}>
-            {busy ? '保存中…' : '保存'}
-          </button>
+          </Button>
+          <Button type="primary" onClick={() => void submit()} loading={busy}>
+            保存
+          </Button>
         </>
       }
     >
-      {error && (
-        <div
-          className="letter-sealed-note"
-          style={{ background: 'color-mix(in oklab, #d14343 12%, var(--surface-2))', color: '#a33', marginBottom: 16 }}
-        >
-          <Icon name="lock" size={16} style={{ flex: '0 0 auto', marginTop: 1 }} /> {error}
-        </div>
-      )}
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -67,9 +61,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
       >
         <div className="field">
           <label>称呼</label>
-          <input
-            className="input"
-            required
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="你的称呼（如：奶奶 / 小姨）"
@@ -78,7 +70,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
         </div>
         <div className="field" style={{ marginBottom: 0 }}>
           <label>邮箱（不可修改）</label>
-          <input className="input" value={user?.email ?? ''} disabled />
+          <Input value={user?.email ?? ''} disabled />
         </div>
         <button type="submit" hidden />
       </form>

@@ -3,6 +3,7 @@
    startAgeMonths · endAgeMonths（可选月龄区间，留空发 null）。
    不发送 babyId 之外的越权字段；status 走业务字段而非角色/状态权限。 */
 import { useState } from 'react'
+import { Alert, Button, Input, InputNumber, Select } from 'antd'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'
@@ -23,14 +24,6 @@ const STATUS_OPTIONS: Array<{ value: PlanStatus; label: string }> = [
   { value: 'done', label: '已完成' },
 ]
 
-/** 把月龄输入框的字符串转为 number|null（留空 / 非法 → null）。 */
-function parseMonths(raw: string): number | null {
-  const trimmed = raw.trim()
-  if (!trimmed) return null
-  const n = Number(trimmed)
-  return Number.isFinite(n) ? n : null
-}
-
 export function PlanModal({ mode, babyId, plan, onClose }: PlanModalProps) {
   const showToast = useToast()
   const createPlan = useCreatePlan(babyId)
@@ -38,10 +31,8 @@ export function PlanModal({ mode, babyId, plan, onClose }: PlanModalProps) {
 
   const [title, setTitle] = useState(plan?.title ?? '')
   const [status, setStatus] = useState<PlanStatus>(plan?.status ?? 'not_started')
-  const [startAge, setStartAge] = useState(
-    plan?.startAgeMonths != null ? String(plan.startAgeMonths) : '',
-  )
-  const [endAge, setEndAge] = useState(plan?.endAgeMonths != null ? String(plan.endAgeMonths) : '')
+  const [startAge, setStartAge] = useState<number | null>(plan?.startAgeMonths ?? null)
+  const [endAge, setEndAge] = useState<number | null>(plan?.endAgeMonths ?? null)
   const [error, setError] = useState<string | null>(null)
 
   const busy = createPlan.isPending || updatePlan.isPending
@@ -53,8 +44,8 @@ export function PlanModal({ mode, babyId, plan, onClose }: PlanModalProps) {
       setError('请填写计划标题')
       return
     }
-    const start = parseMonths(startAge)
-    const end = parseMonths(endAge)
+    const start = startAge
+    const end = endAge
     if (start != null && end != null && start > end) {
       setError('起始月龄不能大于结束月龄')
       return
@@ -95,23 +86,16 @@ export function PlanModal({ mode, babyId, plan, onClose }: PlanModalProps) {
       maxWidth={460}
       foot={
         <>
-          <button className="btn btn-ghost" onClick={onClose} disabled={busy}>
+          <Button onClick={onClose} disabled={busy}>
             取消
-          </button>
-          <button className="btn btn-primary" onClick={() => void submit()} disabled={busy}>
-            {busy ? '保存中…' : mode === 'edit' ? '保存修改' : '创建'}
-          </button>
+          </Button>
+          <Button type="primary" onClick={() => void submit()} loading={busy}>
+            {mode === 'edit' ? '保存修改' : '创建'}
+          </Button>
         </>
       }
     >
-      {error && (
-        <div
-          className="letter-sealed-note"
-          style={{ background: 'color-mix(in oklab, #d14343 12%, var(--surface-2))', color: '#a33', marginBottom: 16 }}
-        >
-          <Icon name="lock" size={16} style={{ flex: '0 0 auto', marginTop: 1 }} /> {error}
-        </div>
-      )}
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -120,9 +104,7 @@ export function PlanModal({ mode, babyId, plan, onClose }: PlanModalProps) {
       >
         <div className="field">
           <label>计划标题</label>
-          <input
-            className="input"
-            required
+          <Input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="如：学会自主阅读"
@@ -131,34 +113,31 @@ export function PlanModal({ mode, babyId, plan, onClose }: PlanModalProps) {
         </div>
         <div className="field">
           <label>状态</label>
-          <select className="select" value={status} onChange={(e) => setStatus(e.target.value as PlanStatus)}>
-            {STATUS_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={status}
+            onChange={(v) => setStatus(v)}
+            options={STATUS_OPTIONS}
+            style={{ width: '100%' }}
+          />
         </div>
         <div className="field">
           <label>起始月龄（可选）</label>
-          <input
-            className="input"
-            type="number"
-            min={0}
+          <InputNumber
             value={startAge}
-            onChange={(e) => setStartAge(e.target.value)}
+            onChange={(v) => setStartAge(typeof v === 'number' ? v : null)}
+            min={0}
             placeholder="如：12"
+            style={{ width: '100%' }}
           />
         </div>
         <div className="field">
           <label>结束月龄（可选）</label>
-          <input
-            className="input"
-            type="number"
-            min={0}
+          <InputNumber
             value={endAge}
-            onChange={(e) => setEndAge(e.target.value)}
+            onChange={(v) => setEndAge(typeof v === 'number' ? v : null)}
+            min={0}
             placeholder="如：24"
+            style={{ width: '100%' }}
           />
         </div>
         {/* 隐藏提交按钮：让回车在输入框内也能提交表单 */}

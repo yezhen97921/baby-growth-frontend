@@ -1,8 +1,10 @@
-/* 宝宝档案表单弹窗：创建 / 编辑双模式。
+/* 宝宝档案表单弹窗：创建 / 编辑双模式。控件用 antd（Input/DatePicker/Button/Alert）。
    字段对齐后端契约：name（必填）/ nickname（可选）/ birthday（必填，date）。
-   头像暂不在此维护——上传管线（upload.ts）需要已存在的 babyId 且 ownerType 不含 'baby'，
-   且当前 HeroHeader 未渲染 avatarUrl；待后端补 baby 头像直传后再加，避免上线无效字段。 */
+   头像暂不在此维护（上传管线需已存在 babyId 且 ownerType 不含 'baby'）。
+   ⚠️ 不含 role/status——权限只走 admin 审批接口。 */
 import { useState } from 'react'
+import dayjs from 'dayjs'
+import { Alert, Button, DatePicker, Input } from 'antd'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'
@@ -78,23 +80,16 @@ export function BabyModal({ mode, baby, onClose }: BabyModalProps) {
       maxWidth={460}
       foot={
         <>
-          <button className="btn btn-ghost" onClick={onClose} disabled={busy}>
+          <Button onClick={onClose} disabled={busy}>
             取消
-          </button>
-          <button className="btn btn-primary" onClick={() => void submit()} disabled={busy}>
-            {busy ? '保存中…' : mode === 'edit' ? '保存修改' : '创建'}
-          </button>
+          </Button>
+          <Button type="primary" onClick={() => void submit()} loading={busy}>
+            {mode === 'edit' ? '保存修改' : '创建'}
+          </Button>
         </>
       }
     >
-      {error && (
-        <div
-          className="letter-sealed-note"
-          style={{ background: 'color-mix(in oklab, #d14343 12%, var(--surface-2))', color: '#a33', marginBottom: 16 }}
-        >
-          <Icon name="lock" size={16} style={{ flex: '0 0 auto', marginTop: 1 }} /> {error}
-        </div>
-      )}
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -103,34 +98,21 @@ export function BabyModal({ mode, baby, onClose }: BabyModalProps) {
       >
         <div className="field">
           <label>名字</label>
-          <input
-            className="input"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="宝宝的名字"
-            maxLength={40}
-          />
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="宝宝的名字" maxLength={40} />
         </div>
         <div className="field">
           <label>小名（可选）</label>
-          <input
-            className="input"
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            placeholder="如：进进"
-            maxLength={40}
-          />
+          <Input value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="如：进进" maxLength={40} />
         </div>
         <div className="field">
           <label>出生日期</label>
-          <input
-            className="input"
-            type="date"
-            required
-            value={birthday}
-            max={todayYmd()}
-            onChange={(e) => setBirthday(e.target.value)}
+          <DatePicker
+            value={birthday ? dayjs(birthday) : null}
+            onChange={(_, ds) => setBirthday(typeof ds === 'string' ? ds : '')}
+            format="YYYY-MM-DD"
+            maxDate={dayjs(todayYmd())}
+            style={{ width: '100%' }}
+            placeholder="选择出生日期"
           />
         </div>
         {/* 隐藏提交按钮：让回车在输入框内也能提交表单 */}

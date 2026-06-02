@@ -3,6 +3,8 @@
    月龄由后端按宝宝生日 + happenedAt 自动算，无需填写；编辑改日期后后端会重算。
    自定义创建标记 isCustom:true；仅做部分更新，绝不携带 role/status 等归属字段。 */
 import { useState } from 'react'
+import dayjs from 'dayjs'
+import { Alert, Button, DatePicker, Input } from 'antd'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'
@@ -74,23 +76,16 @@ export function MilestoneModal({ babyId, milestone, onClose }: MilestoneModalPro
       maxWidth={460}
       foot={
         <>
-          <button className="btn btn-ghost" onClick={onClose} disabled={busy}>
+          <Button onClick={onClose} disabled={busy}>
             取消
-          </button>
-          <button className="btn btn-primary" onClick={() => void submit()} disabled={busy}>
-            {busy ? '保存中…' : isEdit ? '保存修改' : '添加'}
-          </button>
+          </Button>
+          <Button type="primary" onClick={() => void submit()} loading={busy}>
+            {isEdit ? '保存修改' : '添加'}
+          </Button>
         </>
       }
     >
-      {error && (
-        <div
-          className="letter-sealed-note"
-          style={{ background: 'color-mix(in oklab, #d14343 12%, var(--surface-2))', color: '#a33', marginBottom: 16 }}
-        >
-          <Icon name="x" size={16} style={{ flex: '0 0 auto', marginTop: 1 }} /> {error}
-        </div>
-      )}
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -99,9 +94,7 @@ export function MilestoneModal({ babyId, milestone, onClose }: MilestoneModalPro
       >
         <div className="field">
           <label>标题</label>
-          <input
-            className="input"
-            required
+          <Input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="如：第一次叫妈妈"
@@ -110,13 +103,13 @@ export function MilestoneModal({ babyId, milestone, onClose }: MilestoneModalPro
         </div>
         <div className="field">
           <label>发生日期</label>
-          <input
-            className="input"
-            type="date"
-            required
-            value={happenedAt}
-            max={todayYmd()}
-            onChange={(e) => setHappenedAt(e.target.value)}
+          <DatePicker
+            value={happenedAt ? dayjs(happenedAt) : null}
+            onChange={(_, ds) => setHappenedAt(typeof ds === 'string' ? ds : '')}
+            format="YYYY-MM-DD"
+            maxDate={dayjs(todayYmd())}
+            style={{ width: '100%' }}
+            placeholder="选择发生日期"
           />
         </div>
         {/* 隐藏提交按钮：让回车在输入框内也能提交表单 */}

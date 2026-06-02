@@ -1,5 +1,7 @@
 /* 新增疫苗提醒弹窗。字段对齐后端契约：name（必填）/ dueDate（必填，date）。 */
 import { useState } from 'react'
+import dayjs from 'dayjs'
+import { Alert, Button, DatePicker, Input } from 'antd'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'
@@ -62,23 +64,16 @@ export function VaccineModal({ babyId, onClose }: VaccineModalProps) {
       maxWidth={460}
       foot={
         <>
-          <button className="btn btn-ghost" onClick={onClose} disabled={busy}>
+          <Button onClick={onClose} disabled={busy}>
             取消
-          </button>
-          <button className="btn btn-primary" onClick={() => void submit()} disabled={busy}>
-            {busy ? '保存中…' : '添加提醒'}
-          </button>
+          </Button>
+          <Button type="primary" onClick={() => void submit()} loading={busy}>
+            添加提醒
+          </Button>
         </>
       }
     >
-      {error && (
-        <div
-          className="letter-sealed-note"
-          style={{ background: 'color-mix(in oklab, #d14343 12%, var(--surface-2))', color: '#a33', marginBottom: 16 }}
-        >
-          <Icon name="x" size={16} style={{ flex: '0 0 auto', marginTop: 1 }} /> {error}
-        </div>
-      )}
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -87,9 +82,7 @@ export function VaccineModal({ babyId, onClose }: VaccineModalProps) {
       >
         <div className="field">
           <label>疫苗名称</label>
-          <input
-            className="input"
-            required
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="如：百白破第一针"
@@ -98,12 +91,12 @@ export function VaccineModal({ babyId, onClose }: VaccineModalProps) {
         </div>
         <div className="field">
           <label>接种日期</label>
-          <input
-            className="input"
-            type="date"
-            required
-            value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
+          <DatePicker
+            value={dueDate ? dayjs(dueDate) : null}
+            onChange={(_, ds) => setDueDate(typeof ds === 'string' ? ds : '')}
+            format="YYYY-MM-DD"
+            style={{ width: '100%' }}
+            placeholder="选择接种日期"
           />
         </div>
         {/* 隐藏提交按钮：让回车在输入框内也能提交表单 */}

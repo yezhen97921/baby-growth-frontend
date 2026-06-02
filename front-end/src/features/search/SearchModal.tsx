@@ -1,5 +1,6 @@
 /* 日记全文搜索弹窗。输入即查（300ms 防抖）；加锁的「未来信」不会出现在结果里。 */
 import { useEffect, useState } from 'react'
+import { Input } from 'antd'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { Empty } from '@/components/ui/primitives'
@@ -26,9 +27,10 @@ export function SearchModal({ babyId, onClose }: { babyId: string; onClose: () =
   return (
     <Modal title="搜索日记" icon={<Icon name="search" size={16} />} onClose={onClose} maxWidth={560}>
       <div className="field" style={{ marginBottom: 14 }}>
-        <input
-          className="input"
+        <Input
           autoFocus
+          allowClear
+          prefix={<Icon name="search" size={14} />}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="搜索日记正文…"

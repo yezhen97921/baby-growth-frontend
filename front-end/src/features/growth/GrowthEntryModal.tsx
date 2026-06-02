@@ -1,6 +1,8 @@
 /* 录入测量弹窗：身高 / 体重 / 头围。字段对齐后端契约：
    type（必填）/ value（必填，>0）/ measureDate（必填，date，默认今天）。 */
 import { useState } from 'react'
+import dayjs from 'dayjs'
+import { Alert, Button, DatePicker, InputNumber, Select } from 'antd'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'
@@ -27,7 +29,7 @@ export function GrowthEntryModal({ babyId, onClose }: GrowthEntryModalProps) {
   const createGrowth = useCreateGrowth(babyId)
 
   const [type, setType] = useState<GrowthMetric>('height')
-  const [value, setValue] = useState('')
+  const [value, setValue] = useState<number | null>(null)
   const [measureDate, setMeasureDate] = useState(todayYmd())
   const [error, setError] = useState<string | null>(null)
 
@@ -39,8 +41,7 @@ export function GrowthEntryModal({ babyId, onClose }: GrowthEntryModalProps) {
       setError('请选择测量日期')
       return
     }
-    const num = Number(value)
-    if (!value.trim() || !Number.isFinite(num) || num <= 0) {
+    if (value == null || value <= 0) {
       setError('请填写大于 0 的测量数值')
       return
     }
@@ -48,7 +49,7 @@ export function GrowthEntryModal({ babyId, onClose }: GrowthEntryModalProps) {
     const draft: GrowthDraft = {
       babyId,
       type,
-      value: num,
+      value,
       measureDate,
     }
 
@@ -69,23 +70,16 @@ export function GrowthEntryModal({ babyId, onClose }: GrowthEntryModalProps) {
       maxWidth={460}
       foot={
         <>
-          <button className="btn btn-ghost" onClick={onClose} disabled={busy}>
+          <Button onClick={onClose} disabled={busy}>
             取消
-          </button>
-          <button className="btn btn-primary" onClick={() => void submit()} disabled={busy}>
-            {busy ? '保存中…' : '录入'}
-          </button>
+          </Button>
+          <Button type="primary" onClick={() => void submit()} loading={busy}>
+            录入
+          </Button>
         </>
       }
     >
-      {error && (
-        <div
-          className="letter-sealed-note"
-          style={{ background: 'color-mix(in oklab, #d14343 12%, var(--surface-2))', color: '#a33', marginBottom: 16 }}
-        >
-          <Icon name="x" size={16} style={{ flex: '0 0 auto', marginTop: 1 }} /> {error}
-        </div>
-      )}
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -94,35 +88,32 @@ export function GrowthEntryModal({ babyId, onClose }: GrowthEntryModalProps) {
       >
         <div className="field">
           <label>测量日期</label>
-          <input
-            className="input"
-            type="date"
-            required
-            value={measureDate}
-            max={todayYmd()}
-            onChange={(e) => setMeasureDate(e.target.value)}
+          <DatePicker
+            value={measureDate ? dayjs(measureDate) : null}
+            onChange={(_, ds) => setMeasureDate(typeof ds === 'string' ? ds : '')}
+            format="YYYY-MM-DD"
+            maxDate={dayjs(todayYmd())}
+            style={{ width: '100%' }}
+            placeholder="选择测量日期"
           />
         </div>
         <div className="field">
           <label>测量项目</label>
-          <select className="select" value={type} onChange={(e) => setType(e.target.value as GrowthMetric)}>
-            {METRIC_OPTIONS.map((k) => (
-              <option key={k} value={k}>
-                {METRIC_META[k].label}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={type}
+            onChange={(v) => setType(v)}
+            options={METRIC_OPTIONS.map((k) => ({ value: k, label: METRIC_META[k].label }))}
+            style={{ width: '100%' }}
+          />
         </div>
         <div className="field">
           <label>测量数值（{METRIC_META[type].unit}）</label>
-          <input
-            className="input"
-            type="number"
-            step={0.1}
-            min={0}
-            required
+          <InputNumber
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(v) => setValue(typeof v === 'number' ? v : null)}
+            min={0}
+            step={0.1}
+            style={{ width: '100%' }}
             placeholder={`单位：${METRIC_META[type].unit}`}
           />
         </div>
