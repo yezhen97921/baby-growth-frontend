@@ -1,6 +1,7 @@
 /* 写给未来的信（移植自设计稿 features.jsx LettersModal）。 */
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { Button, Input } from 'antd'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'
@@ -58,12 +59,10 @@ export function LettersModal({ onClose }: { onClose: () => void }) {
         maxWidth={620}
         foot={
           <>
-            <button className="btn btn-ghost" onClick={() => setView('list')}>
-              返回
-            </button>
-            <button className="btn btn-primary" onClick={submit} disabled={!text.trim()}>
-              <Icon name="lock" size={15} /> 封存这封信
-            </button>
+            <Button onClick={() => setView('list')}>返回</Button>
+            <Button type="primary" onClick={submit} disabled={!text.trim()} icon={<Icon name="lock" size={15} />}>
+              封存这封信
+            </Button>
           </>
         }
       >
@@ -86,8 +85,7 @@ export function LettersModal({ onClose }: { onClose: () => void }) {
         </div>
         <div className="field">
           <label>写给{occ.age}的进一</label>
-          <textarea
-            className="textarea"
+          <Input.TextArea
             style={{ minHeight: 180 }}
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -113,9 +111,9 @@ export function LettersModal({ onClose }: { onClose: () => void }) {
         onClose={onClose}
         maxWidth={640}
         foot={
-          <button className="btn btn-ghost" onClick={() => setView('list')}>
-            <Icon name="arrowback" size={15} /> 返回信箱
-          </button>
+          <Button onClick={() => setView('list')} icon={<Icon name="arrowback" size={15} />}>
+            返回信箱
+          </Button>
         }
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
@@ -167,9 +165,9 @@ export function LettersModal({ onClose }: { onClose: () => void }) {
                 真实系统中,加锁内容到期前对任何角色都不可见。下面是给你（演示用）的<b>预览解锁效果</b>:
               </span>
             </div>
-            <button className="btn btn-soft" style={{ marginTop: 12 }} onClick={() => setRevealed(true)}>
-              <Icon name="sparkle" size={15} /> 预览解锁效果
-            </button>
+            <Button style={{ marginTop: 12 }} onClick={() => setRevealed(true)} icon={<Icon name="sparkle" size={15} />}>
+              预览解锁效果
+            </Button>
           </div>
         )}
       </Modal>
@@ -183,9 +181,9 @@ export function LettersModal({ onClose }: { onClose: () => void }) {
         maxWidth={680}
         foot={
           canWrite ? (
-            <button className="btn btn-primary" onClick={() => setView('compose')}>
-              <Icon name="plus" size={15} /> 写一封新信
-            </button>
+            <Button type="primary" onClick={() => setView('compose')} icon={<Icon name="plus" size={15} />}>
+              写一封新信
+            </Button>
           ) : null
         }
       >

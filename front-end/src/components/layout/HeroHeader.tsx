@@ -2,6 +2,7 @@
    无宝宝时：editor 及以上看到「创建宝宝档案」引导，其余角色看到说明文案。
    有宝宝时：editor 及以上可在名字旁打开编辑弹窗。 */
 import { useState } from 'react'
+import { Button } from 'antd'
 import { Avatar } from '@/components/ui/primitives'
 import { Icon } from '@/components/ui/Icon'
 import { useCurrentBaby } from '@/lib/baby'
@@ -40,9 +41,9 @@ export function HeroHeader() {
         </div>
         {canEdit && (
           <div className="hero-stats">
-            <button className="btn btn-primary" onClick={() => setCreating(true)}>
-              <Icon name="plus" size={16} /> 创建宝宝档案
-            </button>
+            <Button type="primary" icon={<Icon name="plus" size={16} />} onClick={() => setCreating(true)}>
+              创建宝宝档案
+            </Button>
           </div>
         )}
         {creating && <BabyModal mode="create" onClose={() => setCreating(false)} />}
@@ -73,15 +74,15 @@ export function HeroHeader() {
             </span>
           )}
           {canEdit && (
-            <button
-              className="icon-btn"
+            <Button
+              type="text"
+              shape="circle"
               onClick={() => setEditing(true)}
               aria-label="编辑宝宝档案"
               title="编辑宝宝档案"
               style={{ width: 30, height: 30 }}
-            >
-              <Icon name="edit" size={15} />
-            </button>
+              icon={<Icon name="edit" size={15} />}
+            />
           )}
         </h2>
         <div className="age">

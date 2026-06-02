@@ -2,6 +2,7 @@
    PlansPage.tsx  —  学习计划: 任务打卡 + 完成率
    ============================================================ */
 import { useState } from 'react'
+import { Button, Input } from 'antd'
 import { Icon } from '@/components/ui/Icon'
 import { Ring, Empty } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
@@ -101,9 +102,13 @@ function PlanCard({ plan, role, canEdit, onToggle, onAddTask, onEdit, showToast,
         <div className="plan-status" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className={'badge ' + meta.cls}>{meta.label}</span>
           {canEdit && (
-            <button className="icon-btn" onClick={() => onEdit(plan)} aria-label="编辑计划">
-              <Icon name="edit" size={16} />
-            </button>
+            <Button
+              type="text"
+              shape="circle"
+              onClick={() => onEdit(plan)}
+              aria-label="编辑计划"
+              icon={<Icon name="edit" size={16} />}
+            />
           )}
         </div>
       </div>
@@ -131,8 +136,7 @@ function PlanCard({ plan, role, canEdit, onToggle, onAddTask, onEdit, showToast,
             addTask()
           }}
         >
-          <input
-            className="input"
+          <Input
             style={{ flex: 1 }}
             value={taskTitle}
             onChange={(e) => setTaskTitle(e.target.value)}
@@ -140,9 +144,9 @@ function PlanCard({ plan, role, canEdit, onToggle, onAddTask, onEdit, showToast,
             maxLength={80}
             disabled={adding}
           />
-          <button className="btn btn-soft btn-sm" type="submit" disabled={adding || !taskTitle.trim()}>
+          <Button size="small" htmlType="submit" disabled={adding || !taskTitle.trim()}>
             <Icon name="plus" size={15} /> 添加任务
-          </button>
+          </Button>
         </form>
       )}
       {plan.status === 'done' && plan.reviewNote && (
@@ -191,9 +195,9 @@ function Plans({
         <h1>主动陪他长大</h1>
         <p>把「希望陪他做到的事」拆成阶段计划与任务，打卡即更新完成率。比被动记录多一份主动规划。</p>
         {canEdit && (
-          <button className="btn btn-primary" onClick={onCreate} style={{ marginTop: 12 }}>
-            <Icon name="plus" size={16} /> 新建计划
-          </button>
+          <Button type="primary" onClick={onCreate} style={{ marginTop: 12 }} icon={<Icon name="plus" size={16} />}>
+            新建计划
+          </Button>
         )}
       </div>
 

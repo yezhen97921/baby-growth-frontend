@@ -2,6 +2,7 @@
    UsersPage —— 用户管理: 注册审批 + 四级角色 + 权限矩阵
    ============================================================ */
 import { useState } from 'react'
+import { Button, Select, Table } from 'antd'
 import { Icon } from '@/components/ui/Icon'
 import { Avatar } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
@@ -57,19 +58,13 @@ interface RoleSelectProps {
 
 function RoleSelect({ value, onChange, disabled }: RoleSelectProps) {
   return (
-    <select
-      className="select"
-      style={{ width: 'auto', padding: '8px 34px 8px 13px', fontSize: 13 }}
+    <Select<Role>
+      style={{ width: 'auto', minWidth: 110, fontSize: 13 }}
       value={value}
       disabled={disabled}
-      onChange={(e) => onChange(e.target.value as Role)}
-    >
-      {ROLE_KEYS.map((r) => (
-        <option key={r} value={r}>
-          {ROLE_META[r].label}
-        </option>
-      ))}
-    </select>
+      onChange={(v) => onChange(v)}
+      options={ROLE_KEYS.map((r) => ({ value: r, label: ROLE_META[r].label }))}
+    />
   )
 }
 
@@ -161,56 +156,88 @@ export function UsersPage() {
             {pending.length ? '审批通过时需指定角色' : '暂无待审批申请'}
           </span>
         </div>
-        {pending.map((u) => (
-          <div className="user-row" key={u.id}>
-            <Avatar user={{ name: u.name, initial: initialOf(u), tone: toneFromId(u.id) }} size={42} />
-            <div className="user-meta">
-              <div className="nm">
-                {u.name}{' '}
-                <span className="role-badge role-pending" style={{ marginLeft: 6 }}>
-                  pending
-                </span>
-              </div>
-              <div className="em">
-                {u.email} · 申请于 {joinedOf(u)}
-              </div>
-            </div>
-            <div className="user-actions">
-              <RoleSelect
-                value={pendingRole[u.id] || 'visitor'}
-                onChange={(v) => setPendingRole((s) => ({ ...s, [u.id]: v }))}
-              />
-              <button
-                className="btn btn-primary btn-sm"
-                disabled={approveUser.isPending && approveUser.variables?.id === u.id}
-                onClick={() => {
-                  const role = pendingRole[u.id] || 'visitor'
-                  approveUser.mutate(
-                    { id: u.id, role },
-                    {
-                      onSuccess: () => showToast(u.name + ' 已通过 · ' + ROLE_META[role].label),
-                      onError: onMutationError,
-                    },
-                  )
-                }}
-              >
-                <Icon name="check" size={15} /> 通过
-              </button>
-              <button
-                className="btn btn-ghost btn-sm"
-                disabled={rejectUser.isPending && rejectUser.variables === u.id}
-                onClick={() => {
-                  rejectUser.mutate(u.id, {
-                    onSuccess: () => showToast('已拒绝 ' + u.name),
-                    onError: onMutationError,
-                  })
-                }}
-              >
-                拒绝
-              </button>
-            </div>
-          </div>
-        ))}
+        {pending.length > 0 && (
+          <Table<User>
+            rowKey="id"
+            pagination={false}
+            dataSource={pending}
+            columns={[
+              {
+                title: '成员',
+                key: 'member',
+                render: (_, u) => (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <Avatar user={{ name: u.name, initial: initialOf(u), tone: toneFromId(u.id) }} size={42} />
+                    <div className="nm">
+                      {u.name}{' '}
+                      <span className="role-badge role-pending" style={{ marginLeft: 6 }}>
+                        pending
+                      </span>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                title: '邮箱/申请',
+                key: 'email',
+                render: (_, u) => (
+                  <span className="em">
+                    {u.email} · 申请于 {joinedOf(u)}
+                  </span>
+                ),
+              },
+              {
+                title: '角色',
+                key: 'role',
+                render: (_, u) => (
+                  <RoleSelect
+                    value={pendingRole[u.id] || 'visitor'}
+                    onChange={(v) => setPendingRole((s) => ({ ...s, [u.id]: v }))}
+                  />
+                ),
+              },
+              {
+                title: '操作',
+                key: 'actions',
+                render: (_, u) => (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Button
+                      type="primary"
+                      size="small"
+                      icon={<Icon name="check" size={15} />}
+                      loading={approveUser.isPending && approveUser.variables?.id === u.id}
+                      onClick={() => {
+                        const role = pendingRole[u.id] || 'visitor'
+                        approveUser.mutate(
+                          { id: u.id, role },
+                          {
+                            onSuccess: () => showToast(u.name + ' 已通过 · ' + ROLE_META[role].label),
+                            onError: onMutationError,
+                          },
+                        )
+                      }}
+                    >
+                      通过
+                    </Button>
+                    <Button
+                      danger
+                      size="small"
+                      loading={rejectUser.isPending && rejectUser.variables === u.id}
+                      onClick={() => {
+                        rejectUser.mutate(u.id, {
+                          onSuccess: () => showToast('已拒绝 ' + u.name),
+                          onError: onMutationError,
+                        })
+                      }}
+                    >
+                      拒绝
+                    </Button>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        )}
       </div>
 
       {/* active members */}
@@ -218,27 +245,44 @@ export function UsersPage() {
         <div className="h-title" style={{ fontSize: 18, marginBottom: 12 }}>
           家庭成员 · {active.length}
         </div>
-        {active.map((u) => (
-          <div className="user-row" key={u.id}>
-            <Avatar user={{ name: u.name, initial: initialOf(u), tone: toneFromId(u.id) }} size={42} />
-            <div className="user-meta">
-              <div className="nm">
-                {u.name}{' '}
-                {u.role === 'admin' && (
-                  <span className="faint" style={{ fontSize: 12 }}>
-                    · 种子账号
-                  </span>
-                )}
-              </div>
-              <div className="em">
-                {u.email} · 加入于 {joinedOf(u)}
-              </div>
-            </div>
-            <div className="user-actions">
-              {u.role === 'admin' ? (
-                <span className={'role-badge ' + ROLE_META.admin.cls}>管理员</span>
-              ) : (
-                <>
+        <Table<User>
+          rowKey="id"
+          pagination={false}
+          dataSource={active}
+          columns={[
+            {
+              title: '成员',
+              key: 'member',
+              render: (_, u) => (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <Avatar user={{ name: u.name, initial: initialOf(u), tone: toneFromId(u.id) }} size={42} />
+                  <div className="nm">
+                    {u.name}{' '}
+                    {u.role === 'admin' && (
+                      <span className="faint" style={{ fontSize: 12 }}>
+                        · 种子账号
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              title: '邮箱/加入',
+              key: 'email',
+              render: (_, u) => (
+                <span className="em">
+                  {u.email} · 加入于 {joinedOf(u)}
+                </span>
+              ),
+            },
+            {
+              title: '角色',
+              key: 'role',
+              render: (_, u) =>
+                u.role === 'admin' ? (
+                  <span className={'role-badge ' + ROLE_META.admin.cls}>管理员</span>
+                ) : (
                   <RoleSelect
                     value={u.role}
                     disabled={
@@ -255,9 +299,17 @@ export function UsersPage() {
                       )
                     }}
                   />
-                  <button
-                    className="btn btn-ghost btn-sm"
-                    disabled={disableUser.isPending && disableUser.variables === u.id}
+                ),
+            },
+            {
+              title: '操作',
+              key: 'actions',
+              render: (_, u) =>
+                u.role === 'admin' ? null : (
+                  <Button
+                    danger
+                    size="small"
+                    loading={disableUser.isPending && disableUser.variables === u.id}
                     onClick={() => {
                       disableUser.mutate(u.id, {
                         onSuccess: () => showToast('已停用 ' + u.name),
@@ -266,12 +318,11 @@ export function UsersPage() {
                     }}
                   >
                     停用
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        ))}
+                  </Button>
+                ),
+            },
+          ]}
+        />
       </div>
 
       {disabled.length > 0 && (
@@ -279,31 +330,49 @@ export function UsersPage() {
           <div className="h-title" style={{ fontSize: 16, marginBottom: 10 }}>
             已停用 · {disabled.length}
           </div>
-          {disabled.map((u) => (
-            <div className="user-row" key={u.id}>
-              <Avatar user={{ name: u.name, initial: initialOf(u), tone: toneFromId(u.id) }} size={36} />
-              <div className="user-meta">
-                <div className="nm faint">{u.name}</div>
-                <div className="em">{u.email}</div>
-              </div>
-              <button
-                className="btn btn-soft btn-sm"
-                style={{ marginLeft: 'auto' }}
-                disabled={setUserRole.isPending && setUserRole.variables?.id === u.id}
-                onClick={() => {
-                  setUserRole.mutate(
-                    { id: u.id, status: 'active' },
-                    {
-                      onSuccess: () => showToast('已恢复 ' + u.name),
-                      onError: onMutationError,
-                    },
-                  )
-                }}
-              >
-                恢复
-              </button>
-            </div>
-          ))}
+          <Table<User>
+            rowKey="id"
+            pagination={false}
+            dataSource={disabled}
+            columns={[
+              {
+                title: '成员',
+                key: 'member',
+                render: (_, u) => (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <Avatar user={{ name: u.name, initial: initialOf(u), tone: toneFromId(u.id) }} size={36} />
+                    <div className="nm faint">{u.name}</div>
+                  </div>
+                ),
+              },
+              {
+                title: '邮箱',
+                key: 'email',
+                render: (_, u) => <span className="em">{u.email}</span>,
+              },
+              {
+                title: '操作',
+                key: 'actions',
+                render: (_, u) => (
+                  <Button
+                    size="small"
+                    loading={setUserRole.isPending && setUserRole.variables?.id === u.id}
+                    onClick={() => {
+                      setUserRole.mutate(
+                        { id: u.id, status: 'active' },
+                        {
+                          onSuccess: () => showToast('已恢复 ' + u.name),
+                          onError: onMutationError,
+                        },
+                      )
+                    }}
+                  >
+                    恢复
+                  </Button>
+                ),
+              },
+            ]}
+          />
         </div>
       )}
 

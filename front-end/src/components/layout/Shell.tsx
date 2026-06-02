@@ -2,6 +2,7 @@
    角色来自登录用户（不再有「以此身份预览」下拉）。移植自设计稿 app.jsx 布局。 */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Button } from 'antd'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { useAuth, hasRole } from '@/lib/auth'
 import { useDarkMode } from '@/components/ThemeProvider'
@@ -95,22 +96,22 @@ export function Shell() {
               <div className="brand-mark only-mobile">一</div>
               <div className="topbar-title only-mobile">{activeLabel}</div>
               <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
-                <button
-                  className="icon-btn"
+                <Button
+                  type="text"
+                  shape="circle"
                   title="编辑资料"
                   onClick={() => setProfileOpen(true)}
                   aria-label="编辑资料"
-                >
-                  <Icon name="settings" size={18} />
-                </button>
-                <button
-                  className="icon-btn"
+                  icon={<Icon name="settings" size={18} />}
+                />
+                <Button
+                  type="text"
+                  shape="circle"
                   title={dark ? '切到亮色' : '切到暗色'}
                   onClick={() => setDark((d) => !d)}
                   aria-label="切换明暗"
-                >
-                  <Icon name={dark ? 'sun' : 'moon'} size={18} />
-                </button>
+                  icon={<Icon name={dark ? 'sun' : 'moon'} size={18} />}
+                />
               </div>
             </header>
             <div className="main-inner">

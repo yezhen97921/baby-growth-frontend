@@ -1,4 +1,5 @@
 /* AI 月报（移植自设计稿 features.jsx ReportModal）。 */
+import { Button } from 'antd'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { Photo } from '@/components/ui/primitives'
@@ -61,9 +62,14 @@ export function ReportModal({ onClose }: { onClose: () => void }) {
             由 AI 基于本月记录生成 · 结果已缓存
           </span>
           {canEdit && (
-            <button className="btn btn-ghost" onClick={() => void onRegenerate()} disabled={!canRegenerate}>
-              <Icon name="sparkle" size={15} /> {regenerating ? '重新生成中…' : '重新生成'}
-            </button>
+            <Button
+              onClick={() => void onRegenerate()}
+              disabled={!canRegenerate}
+              loading={regenerating}
+              icon={<Icon name="sparkle" size={15} />}
+            >
+              重新生成
+            </Button>
           )}
         </>
       }

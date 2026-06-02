@@ -1,5 +1,6 @@
 /* PDF 导出 / 印成书（移植自设计稿 features.jsx ExportModal）。 */
 import { useEffect, useRef, useState } from 'react'
+import { Button } from 'antd'
 import { Modal } from '@/components/ui/Modal'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { Photo } from '@/components/ui/primitives'
@@ -59,19 +60,22 @@ export function ExportModal({ onClose }: { onClose: () => void }) {
       maxWidth={600}
       foot={
         tab === 'book' ? (
-          <button className="btn btn-primary" onClick={() => showToast('正在生成 PDF · 约 86 页')}>
-            <Icon name="book" size={15} /> 导出 PDF / 印成书
-          </button>
+          <Button
+            type="primary"
+            icon={<Icon name="book" size={15} />}
+            onClick={() => showToast('正在生成 PDF · 约 86 页')}
+          >
+            导出 PDF / 印成书
+          </Button>
         ) : (
-          <button className="btn btn-primary" onClick={runExport} disabled={exporting}>
-            {exporting ? (
-              '导出中 ' + prog + '%'
-            ) : (
-              <>
-                <Icon name="download" size={15} /> 开始全量导出
-              </>
-            )}
-          </button>
+          <Button
+            type="primary"
+            onClick={runExport}
+            loading={exporting}
+            icon={exporting ? undefined : <Icon name="download" size={15} />}
+          >
+            {exporting ? '导出中 ' + prog + '%' : '开始全量导出'}
+          </Button>
         )
       }
     >

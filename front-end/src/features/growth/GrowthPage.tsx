@@ -3,6 +3,7 @@
    （移植自设计稿 growth.jsx，接入真实数据 hooks）
    ============================================================ */
 import { useState } from 'react'
+import { Button, Segmented } from 'antd'
 import { Icon } from '@/components/ui/Icon'
 import { Empty } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
@@ -248,9 +249,9 @@ export function GrowthPage() {
           <p>身高 / 体重 / 头围叠加 WHO 标准百分位线，一眼看出进一在区间里的位置。WHO 参考线暂按男孩标准。</p>
         </div>
         {canEdit && (
-          <button className="btn btn-soft" onClick={() => setShowEntry(true)}>
-            <Icon name="plus" size={16} /> 录入测量
-          </button>
+          <Button icon={<Icon name="plus" size={16} />} onClick={() => setShowEntry(true)}>
+            录入测量
+          </Button>
         )}
       </div>
 
@@ -277,13 +278,11 @@ export function GrowthPage() {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-        <div className="seg">
-          {METRIC_KEYS.map((k) => (
-            <button key={k} className={metric === k ? 'on' : ''} onClick={() => setMetric(k)}>
-              {METRIC_META[k].label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          value={metric}
+          onChange={(v) => setMetric(v as GrowthMetric)}
+          options={METRIC_KEYS.map((k) => ({ label: METRIC_META[k].label, value: k }))}
+        />
         <span className="muted" style={{ fontSize: 13 }}>
           {METRIC_META[metric].label}生长曲线 · 0–28 月
         </span>
@@ -312,14 +311,15 @@ export function GrowthPage() {
                 <small className="faint"> {METRIC_META[r.type].unit}</small>
               </span>
               {canEdit && (
-                <button
-                  className="icon-btn"
+                <Button
+                  type="text"
+                  shape="circle"
+                  danger
                   aria-label="删除记录"
                   onClick={() => removeRecord(r)}
                   disabled={deleteGrowth.isPending}
-                >
-                  <Icon name="trash" size={16} />
-                </button>
+                  icon={<Icon name="trash" size={16} />}
+                />
               )}
             </div>
           ))
@@ -341,9 +341,9 @@ export function GrowthPage() {
               </span>
             )}
             {canEdit && (
-              <button className="btn btn-soft btn-sm" onClick={() => setShowVaccine(true)}>
-                <Icon name="plus" size={14} /> 新增提醒
-              </button>
+              <Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => setShowVaccine(true)}>
+                新增提醒
+              </Button>
             )}
           </div>
         </div>

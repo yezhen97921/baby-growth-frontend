@@ -3,6 +3,7 @@
    里程碑为手动记录（非系统自动统计）；月龄由后端按生日+发生日期自动算。
    ============================================================ */
 import { useState } from 'react'
+import { Button } from 'antd'
 import { Icon } from '@/components/ui/Icon'
 import { Photo, Empty } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
@@ -80,9 +81,9 @@ export function MilestonesPage() {
           </p>
         </div>
         {canEdit && (
-          <button className="btn btn-primary" onClick={() => setAdding(true)}>
-            <Icon name="plus" size={16} /> 添加里程碑
-          </button>
+          <Button type="primary" icon={<Icon name="plus" size={16} />} onClick={() => setAdding(true)}>
+            添加里程碑
+          </Button>
         )}
       </div>
 
@@ -120,18 +121,24 @@ export function MilestonesPage() {
                     </div>
                     {canEdit && (
                       <div style={{ position: 'absolute', top: 8, right: 8, display: 'flex', gap: 4 }}>
-                        <button className="icon-btn" onClick={() => setEditing(m)} aria-label="编辑里程碑" title="编辑">
-                          <Icon name="edit" size={16} />
-                        </button>
-                        <button
-                          className="icon-btn"
+                        <Button
+                          type="text"
+                          shape="circle"
+                          onClick={() => setEditing(m)}
+                          aria-label="编辑里程碑"
+                          title="编辑"
+                          icon={<Icon name="edit" size={16} />}
+                        />
+                        <Button
+                          type="text"
+                          shape="circle"
+                          danger
                           onClick={() => removeMilestone(m)}
                           disabled={del.isPending}
                           aria-label="删除里程碑"
                           title="删除"
-                        >
-                          <Icon name="trash" size={16} />
-                        </button>
+                          icon={<Icon name="trash" size={16} />}
+                        />
                       </div>
                     )}
                   </div>
@@ -162,13 +169,14 @@ export function MilestonesPage() {
                   </button>
                 ))}
               </div>
-              <button
-                className="btn btn-soft btn-sm"
+              <Button
+                size="small"
                 style={{ width: '100%', marginTop: 12 }}
                 onClick={() => setAdding(true)}
+                icon={<Icon name="plus" size={14} />}
               >
-                <Icon name="plus" size={14} /> 自定义里程碑（可填日期）
-              </button>
+                自定义里程碑（可填日期）
+              </Button>
             </div>
           )}
         </aside>

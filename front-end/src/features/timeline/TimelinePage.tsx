@@ -1,6 +1,7 @@
 /* 时光轴：按月分组日记流 + 写日记(Tiptap+直传) + 标签筛选 + 日历跳转 + 三个功能弹窗。
    移植自设计稿 timeline.jsx，接真实 API。布局固定单列 flow（已移除布局微调）。 */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from 'antd'
 import { Icon } from '@/components/ui/Icon'
 import { Photo, TagPill, Empty } from '@/components/ui/primitives'
 import { Modal } from '@/components/ui/Modal'
@@ -108,25 +109,24 @@ function EntryCard({
         </span>
         {editable && (
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
-            <button
-              className="icon-btn"
-              style={{ width: 30, height: 30 }}
+            <Button
+              type="text"
+              shape="circle"
               onClick={onEdit}
               aria-label="编辑日记"
               title="编辑日记"
-            >
-              <Icon name="edit" size={15} />
-            </button>
-            <button
-              className="icon-btn"
-              style={{ width: 30, height: 30 }}
+              icon={<Icon name="edit" size={15} />}
+            />
+            <Button
+              type="text"
+              shape="circle"
+              danger
               onClick={onDelete}
               disabled={deleting}
               aria-label="删除日记"
               title="删除日记"
-            >
-              <Icon name="trash" size={15} />
-            </button>
+              icon={<Icon name="trash" size={15} />}
+            />
           </span>
         )}
       </div>
@@ -576,13 +576,13 @@ export function TimelinePage() {
               </p>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <button className="btn btn-soft" onClick={() => setSearching(true)} aria-label="搜索日记">
-                <Icon name="search" size={16} /> 搜索
-              </button>
+              <Button onClick={() => setSearching(true)} aria-label="搜索日记" icon={<Icon name="search" size={16} />}>
+                搜索
+              </Button>
               {canWrite && (
-                <button className="btn btn-primary" onClick={() => setComposing(true)}>
-                  <Icon name="feather" size={16} /> 写日记
-                </button>
+                <Button type="primary" onClick={() => setComposing(true)} icon={<Icon name="feather" size={16} />}>
+                  写日记
+                </Button>
               )}
             </div>
           </div>
