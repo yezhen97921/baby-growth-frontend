@@ -1,9 +1,20 @@
-/* 用户管理 API（仅 admin）。GET /api/users、PATCH /api/users/:id/approve、PATCH /api/users/:id。 */
+/* 用户管理 API（仅 admin）。GET /api/users、PATCH /api/users/:id/approve、PATCH /api/users/:id。
+   另含 useMembers：非 admin 也可读的最小成员名录（GET /api/members），供「仅某某可见」选择。 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { Role, User } from '@/lib/types'
+import type { Member, Role, User } from '@/lib/types'
 
 const USERS_KEY = ['users']
+
+/** 家庭成员名录（最小披露，任何 active 用户可读）。用于日记可见范围选择器。 */
+export function useMembers(enabled = true) {
+  return useQuery({
+    queryKey: ['members'],
+    queryFn: () => api.get<Member[]>('/members'),
+    enabled,
+    staleTime: 5 * 60 * 1000, // 成员变动不频繁，缓存 5 分钟
+  })
+}
 
 export function useUsers(enabled = true) {
   return useQuery({

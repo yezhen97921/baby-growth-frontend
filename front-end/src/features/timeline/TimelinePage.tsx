@@ -1,7 +1,7 @@
 /* 时光轴：按月分组日记流 + 写日记(Tiptap+直传) + 标签筛选 + 日历跳转 + 三个功能弹窗。
    移植自设计稿 timeline.jsx，接真实 API。布局固定单列 flow（已移除布局微调）。 */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Input, Segmented, Tag as AntTag } from 'antd'
+import { Button, Input, Segmented, Select, Tag as AntTag } from 'antd'
 import { Icon } from '@/components/ui/Icon'
 import { Photo, TagPill, Empty } from '@/components/ui/primitives'
 import { Modal } from '@/components/ui/Modal'
@@ -10,12 +10,14 @@ import { useAuth, hasRole } from '@/lib/auth'
 import { useCurrentBaby } from '@/lib/baby'
 import { useCompose } from '@/lib/compose'
 import { useTags, useCreateTag } from '@/lib/tags'
+import { useMembers } from '@/features/users/api'
 import { useUpload } from '@/lib/upload'
 import { fmtDate, fmtTime, isLocked, ymd, MONTH_NAMES, WEEKDAYS } from '@/lib/format'
 import { tiptapToSafeHtml } from '@/lib/richtext'
-import type { Diary, DiaryType, Tag, TiptapDoc } from '@/lib/types'
+import type { Diary, DiaryType, DiaryVisibility, Tag, TiptapDoc } from '@/lib/types'
 import { HeroHeader } from '@/components/layout/HeroHeader'
 import { useDiaries, useCreateDiary, useUpdateDiary, useDeleteDiary, type DiaryDraft, type DiaryPatch } from './api'
+import { visibilityBadge } from './visibility'
 import { DiaryEditor } from './DiaryEditor'
 import { SearchModal } from '@/features/search/SearchModal'
 import { LettersModal } from '@/features/letters/LettersModal'
@@ -107,6 +109,28 @@ function EntryCard({
         <span className="entry-when">
           {fmtDate(d.recordedAt)} · {fmtTime(d.recordedAt)}
         </span>
+        {(() => {
+          const vb = visibilityBadge(d)
+          return vb ? (
+            <span
+              title={vb.label}
+              style={{
+                marginLeft: 8,
+                fontSize: 11.5,
+                color: 'var(--ink-faint)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                background: 'var(--surface-2)',
+                padding: '2px 8px',
+                borderRadius: 999,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Icon name={vb.icon} size={11} /> {vb.label}
+            </span>
+          ) : null
+        })()}
         {editable && (
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
             <Button
@@ -292,11 +316,25 @@ function ComposeModal({
   const [uploaded, setUploaded] = useState<UploadedMedia[]>([])
   const [uploadErr, setUploadErr] = useState<string | null>(null)
   const [newTag, setNewTag] = useState('')
+  const [visibility, setVisibility] = useState<DiaryVisibility>(editing?.visibility ?? 'all')
+  const [visibleTo, setVisibleTo] = useState<string[]>(editing?.visibleTo ?? [])
   const fileRef = useRef<HTMLInputElement>(null)
   const { upload, uploading, progress, error } = useUpload(babyId)
   const create = useCreateDiary(babyId)
   const update = useUpdateDiary(babyId)
   const createTag = useCreateTag(babyId)
+  // 仅在「仅指定成员」时拉取成员名录；日记作者始终可见自己的日记，故从候选中剔除。
+  // 注意剔除的是「作者」而非「当前登录者」：editor 跨作者编辑时，登录者≠作者，
+  // 应保留作者之外的全部成员（含 editor 自己，若其本就在白名单内）。
+  const { data: members, isLoading: membersLoading } = useMembers(visibility === 'specific')
+  const authorId = editing?.createdBy ?? user?.id
+  const memberOptions = useMemo(
+    () =>
+      (members ?? [])
+        .filter((m) => m.id !== authorId)
+        .map((m) => ({ value: m.id, label: m.name || '未命名成员' })),
+    [members, authorId],
+  )
 
   const busy = create.isPending || update.isPending
 
@@ -336,16 +374,20 @@ function ComposeModal({
     }
   }
 
-  // 编辑模式：始终可保存（正文可能本就为空，如纯照片日记，仍允许改标签）。
-  const canSubmit = isEdit ? true : doc.text.trim().length > 0 || uploaded.length > 0
+  // 「仅指定成员」必须至少选 1 人才能发布（镜像后端 422；后端才是真正裁决）。
+  const visibilityOk = visibility !== 'specific' || visibleTo.length > 0
+  // 编辑模式：始终可保存（正文可能本就为空，如纯照片日记，仍允许改标签/可见性）。
+  const canSubmit = (isEdit ? true : doc.text.trim().length > 0 || uploaded.length > 0) && visibilityOk
   const submit = () => {
     if (!canSubmit || busy) return
     if (isEdit && editing) {
-      // 仅改正文 + 标签；type / 媒体 / 时间 / 解锁时间保持不变（后端按未传字段保留）。
+      // 改正文 + 标签 + 可见范围；type / 媒体 / 时间 / 解锁时间保持不变（后端按未传字段保留）。
       const patch: DiaryPatch = {
         content: doc.json,
         contentText: doc.text.trim(),
         tagIds: sel,
+        visibility,
+        visibleTo: visibility === 'specific' ? visibleTo : [],
       }
       update.mutate(
         { id: editing.id, patch },
@@ -365,6 +407,8 @@ function ComposeModal({
       unlockAt: null,
       tagIds: sel,
       mediaKeys: uploaded.map((u) => u.storageKey),
+      visibility,
+      visibleTo: visibility === 'specific' ? visibleTo : [],
     }
     create.mutate(draft, {
       onSuccess: () => onDone('已记下一条 · ' + fmtDate(draft.recordedAt)),
@@ -467,6 +511,65 @@ function ComposeModal({
           <Icon name="image" size={14} /> 含 {editing.media.length} 个媒体附件 · 编辑正文不影响已有照片/视频
         </div>
       )}
+
+      <div className="field">
+        <label>谁可以看</label>
+        <Segmented
+          block
+          value={visibility}
+          onChange={(v) => setVisibility(v as DiaryVisibility)}
+          options={[
+            {
+              value: 'all',
+              label: (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Icon name="users" size={15} /> 所有家庭成员
+                </span>
+              ),
+            },
+            {
+              value: 'private',
+              label: (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Icon name="lock" size={15} /> 仅自己
+                </span>
+              ),
+            },
+            {
+              value: 'specific',
+              label: (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Icon name="users" size={15} /> 仅指定成员
+                </span>
+              ),
+            },
+          ]}
+        />
+        {visibility === 'specific' && (
+          <div style={{ marginTop: 10 }}>
+            <Select
+              mode="multiple"
+              style={{ width: '100%' }}
+              value={visibleTo}
+              onChange={setVisibleTo}
+              placeholder="选择可以看到这条日记的成员…"
+              loading={membersLoading}
+              options={memberOptions}
+              optionFilterProp="label"
+              notFoundContent={membersLoading ? '加载中…' : '暂无其他成员'}
+            />
+            {visibleTo.length === 0 ? (
+              <div className="faint" style={{ fontSize: 12, marginTop: 6, color: '#a33' }}>
+                请至少选择一名可见成员
+              </div>
+            ) : (
+              <div className="faint" style={{ fontSize: 12, marginTop: 6 }}>
+                你自己始终可见，管理员可查看全部
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="field" style={{ marginBottom: 4 }}>
         <label>标签</label>

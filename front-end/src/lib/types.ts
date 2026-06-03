@@ -3,6 +3,8 @@
 export type Role = 'admin' | 'editor' | 'family' | 'visitor'
 export type UserStatus = 'pending' | 'active' | 'disabled'
 export type DiaryType = 'text' | 'image' | 'video' | 'audio'
+/** 日记可见范围：all 所有家庭成员（默认）/ private 仅作者 / specific 仅指定成员（+作者）。 */
+export type DiaryVisibility = 'all' | 'private' | 'specific'
 export type MediaType = 'image' | 'video' | 'audio'
 export type TranscodeStatus = 'pending' | 'done' | 'failed'
 export type PlanStatus = 'not_started' | 'active' | 'done'
@@ -60,6 +62,16 @@ export interface Diary {
   createdAt: string
   tagIds: string[]
   media: Media[]
+  visibility: DiaryVisibility
+  /** 可见成员 id 列表；仅作者 / editor+ / admin 能拿到完整名单，其余可见者为空数组。 */
+  visibleTo: string[]
+}
+
+/** 家庭成员名录（最小披露，来自 GET /members）——用于「仅某某可见」成员选择。 */
+export interface Member {
+  id: string
+  name: string | null
+  role: Role
 }
 
 export interface Milestone {

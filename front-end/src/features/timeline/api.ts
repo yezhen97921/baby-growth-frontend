@@ -1,7 +1,7 @@
 /* 日记 API。GET/POST/PUT/DELETE /api/diaries（统一信封、软删除、加锁过滤在后端）。 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { Diary, DiaryType, TiptapDoc } from '@/lib/types'
+import type { Diary, DiaryType, DiaryVisibility, TiptapDoc } from '@/lib/types'
 
 export interface DiaryDraft {
   babyId: string
@@ -12,6 +12,9 @@ export interface DiaryDraft {
   unlockAt: string | null
   tagIds: string[]
   mediaKeys: string[]
+  visibility: DiaryVisibility
+  /** 仅 visibility==='specific' 时有意义；后端对非 specific 一律忽略并清空。 */
+  visibleTo: string[]
 }
 
 export function useDiaries(babyId: string | undefined) {
@@ -55,6 +58,9 @@ export interface DiaryPatch {
   unlockAt?: string | null
   tagIds?: string[]
   mediaKeys?: string[]
+  visibility?: DiaryVisibility
+  /** 与 visibility 配套；后端按 specific/非 specific 归一并重建白名单。 */
+  visibleTo?: string[]
 }
 
 export function useUpdateDiary(babyId: string | undefined) {
