@@ -1,7 +1,7 @@
 /* 时光轴：按月分组日记流 + 写日记(Tiptap+直传) + 标签筛选 + 日历跳转 + 三个功能弹窗。
    移植自设计稿 timeline.jsx，接真实 API。布局固定单列 flow（已移除布局微调）。 */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button } from 'antd'
+import { Button, Input, Segmented, Tag as AntTag } from 'antd'
 import { Icon } from '@/components/ui/Icon'
 import { Photo, TagPill, Empty } from '@/components/ui/primitives'
 import { Modal } from '@/components/ui/Modal'
@@ -379,12 +379,16 @@ function ComposeModal({
       onClose={onClose}
       foot={
         <>
-          <button className="btn btn-ghost" onClick={onClose}>
-            取消
-          </button>
-          <button className="btn btn-primary" onClick={submit} disabled={!canSubmit || busy}>
-            <Icon name="check" size={16} /> {busy ? '保存中…' : isEdit ? '保存修改' : '记下来'}
-          </button>
+          <Button onClick={onClose}>取消</Button>
+          <Button
+            type="primary"
+            onClick={submit}
+            disabled={!canSubmit}
+            loading={busy}
+            icon={<Icon name="check" size={16} />}
+          >
+            {isEdit ? '保存修改' : '记下来'}
+          </Button>
         </>
       }
     >
@@ -392,25 +396,28 @@ function ComposeModal({
       {!isEdit && (
         <div className="field">
           <label>类型</label>
-          <div className="type-pick">
-            {types.map((t) => (
-              <button
-                key={t.k}
-                className={'type-opt' + (type === t.k ? ' on' : '')}
-                onClick={() => {
-                  setType(t.k)
-                  // 切到非媒体类型时清空已传媒体，避免提交出与 type 不符的隐藏媒体
-                  if (t.k !== 'image' && t.k !== 'video') {
-                    setUploaded([])
-                    setUploadErr(null)
-                  }
-                }}
-              >
-                <Icon name={t.ic} size={20} />
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            block
+            value={type}
+            onChange={(v) => {
+              const k = v as DiaryType
+              setType(k)
+              // 切到非媒体类型时清空已传媒体，避免提交出与 type 不符的隐藏媒体
+              if (k !== 'image' && k !== 'video') {
+                setUploaded([])
+                setUploadErr(null)
+              }
+            }}
+            options={types.map((t) => ({
+              value: t.k,
+              label: (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Icon name={t.ic} size={16} />
+                  {t.label}
+                </span>
+              ),
+            }))}
+          />
         </div>
       )}
 
@@ -471,28 +478,25 @@ function ComposeModal({
         </div>
         {canCreateTag && (
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <input
-              className="input"
+            <Input
               style={{ flex: 1 }}
               value={newTag}
               onChange={(e) => setNewTag(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  addTag()
-                }
+              onPressEnter={(e) => {
+                e.preventDefault()
+                addTag()
               }}
               placeholder="新建标签…"
               maxLength={20}
             />
-            <button
-              type="button"
-              className="btn btn-soft btn-sm"
+            <Button
               onClick={addTag}
-              disabled={!newTag.trim() || createTag.isPending}
+              disabled={!newTag.trim()}
+              loading={createTag.isPending}
+              icon={<Icon name="plus" size={15} />}
             >
-              <Icon name="plus" size={15} /> {createTag.isPending ? '添加中…' : '添加'}
-            </button>
+              添加
+            </Button>
           </div>
         )}
       </div>
@@ -588,9 +592,9 @@ export function TimelinePage() {
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-            <span className={'chip' + (!filterTag ? ' on' : '')} onClick={() => setFilterTag(null)}>
+            <AntTag.CheckableTag checked={!filterTag} onChange={() => setFilterTag(null)}>
               全部
-            </span>
+            </AntTag.CheckableTag>
             {tagList.map((t) => (
               <TagPill key={t.id} tag={t} active={filterTag === t.id} onClick={() => setFilterTag(filterTag === t.id ? null : t.id)} />
             ))}
@@ -622,9 +626,9 @@ export function TimelinePage() {
           {selDay && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '10px 0', fontSize: 13 }} className="muted">
               <Icon name="calendar" size={15} /> 已筛选某一天
-              <button className="chip" onClick={() => setSelDay(null)}>
+              <Button size="small" type="text" onClick={() => setSelDay(null)}>
                 清除 ✕
-              </button>
+              </Button>
             </div>
           )}
 
