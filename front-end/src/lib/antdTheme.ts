@@ -26,5 +26,13 @@ export function buildAntdTheme(dark: boolean): ThemeConfig {
       colorBorder: s.lineStrong,
       colorBorderSecondary: s.line,
     },
+    components: {
+      // 选中高亮统一用「高亮橙」：Segmented 选中药丸 = accent 橙 + 白字
+      // （CheckableTag 选中态无对应 token，见 app.css 的 .ant-tag-checkable-checked）。
+      Segmented: {
+        itemSelectedBg: PRESET.accent,
+        itemSelectedColor: '#ffffff',
+      },
+    },
   }
 }

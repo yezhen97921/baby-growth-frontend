@@ -200,6 +200,11 @@ body {
 .chip.on { background: var(--primary-soft); color: var(--ink); border-color: transparent; font-weight: 600; }
 .chip-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
 
+/* 选中高亮统一为「高亮橙」（与 Segmented 选中药丸一致）：antd CheckableTag 选中态。
+   antd v6 用 :where() 零特异度，普通选择器即可覆盖，无需 !important。 */
+.ant-tag-checkable-checked { background: var(--accent); color: #fff; }
+.ant-tag-checkable-checked:hover { background: color-mix(in oklab, var(--accent) 88%, #000); color: #fff; }
+
 .tag {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 10px; border-radius: var(--radius-pill);
