@@ -1,7 +1,10 @@
 /* 日记 API。GET/POST/PUT/DELETE /api/diaries（统一信封、软删除、加锁过滤在后端）。 */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { Diary, DiaryType, DiaryVisibility, TiptapDoc } from '@/lib/types'
+
+const DIARIES_PAGE_SIZE = 100 // 后端单页上限
 
 export interface DiaryDraft {
   babyId: string
@@ -17,12 +20,30 @@ export interface DiaryDraft {
   visibleTo: string[]
 }
 
+/** 全量加载日记：后端分页（默认 20/页、上限 100），此处用 infinite query 自动翻完所有页，
+ *  对外暴露扁平化的完整 Diary[]——修复此前只取首页 20 条、其余被静默截断的问题
+ *  （日历打点 / 月份分组 / 标签·日期筛选都依赖完整数据）。
+ *  说明：超大数据量的长期方案是虚拟列表 + 服务端日历聚合；此为家庭规模下的务实修复。 */
 export function useDiaries(babyId: string | undefined) {
-  return useQuery({
+  const query = useInfiniteQuery({
     queryKey: ['diaries', babyId],
-    queryFn: () => api.get<Diary[]>(`/diaries?babyId=${babyId}`),
+    queryFn: ({ pageParam }) =>
+      api.getWithMeta<Diary[]>(`/diaries?babyId=${babyId}&page=${pageParam}&limit=${DIARIES_PAGE_SIZE}`),
     enabled: !!babyId,
+    initialPageParam: 1,
+    getNextPageParam: (lastPage, allPages) => {
+      const loaded = allPages.reduce((n, p) => n + p.data.length, 0)
+      const total = lastPage.meta?.total ?? loaded
+      return loaded < total ? allPages.length + 1 : undefined
+    },
+    select: (data) => data.pages.flatMap((p) => p.data),
   })
+  // 自动翻完剩余分页，使 data 始终为完整列表。
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  return query
 }
 
 function useInvalidateDiaries(babyId: string | undefined) {
