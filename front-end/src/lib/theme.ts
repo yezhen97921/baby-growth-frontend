@@ -1,6 +1,8 @@
 /* ============================================================
-   theme.ts — 「净白 · 商店」单一主题 token 编译器（移植自设计稿 theme.js）
-   亮白留白 + 绿色主体(#2f9e60) + 橙色高亮(#f1812e)，支持亮/暗双版本。
+   theme.ts — 「Halo」暗色设计系统 token 编译器
+   近黑三层表面 + 1px 发丝边框 + 电光靛蓝(#5B6BFF)行动色，
+   四个信号色（lime/amber/cyan/magenta）各对应一种确定语义。
+   暗色为默认；亮色为派生变体（保留明暗切换）。
    把 token 写成 documentElement 上的 CSS 变量，全站以此为准。
    ============================================================ */
 
@@ -43,7 +45,7 @@ function luminance(hex: string): number {
 
 /** 在给定背景上选择对比清晰的文字色。 */
 function inkOn(hex: string): string {
-  return luminance(hex) > 0.62 ? '#1d1d1f' : '#ffffff'
+  return luminance(hex) > 0.62 ? '#14151C' : '#ffffff'
 }
 
 interface Surface {
@@ -61,8 +63,13 @@ interface Preset {
   name: string
   primary: string
   accent: string
+  /** Halo 信号色：success=lime / warning=amber / info=cyan / danger=magenta */
+  success: string
+  warning: string
+  info: string
+  danger: string
   radius: number
-  /** density multiplier，设计稿默认 comfy ≈ 1.18。 */
+  /** density multiplier。 */
   density: number
   fontDisplay: string
   fontUi: string
@@ -72,43 +79,49 @@ interface Preset {
   shadow: { sm: string; md: string; lg: string }
 }
 
-// 系统字体栈（净白·商店 最终定稿：去掉文楷书卷感，改系统无衬线，更清爽）
+// Inter 不含 CJK，与苹方/思源黑组成字体栈；数字与代码走 JetBrains Mono。
 const FONT_SANS =
-  '-apple-system, BlinkMacSystemFont, "SF Pro SC", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif'
+  '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "SF Pro SC", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif'
+const FONT_MONO =
+  '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, "PingFang SC", monospace'
 
 export const PRESET: Preset = {
-  name: '净白 · 商店',
-  primary: '#2f9e60',
-  accent: '#f1812e',
-  radius: 16,
-  density: 1.18,
+  name: 'Halo',
+  primary: '#5B6BFF',
+  accent: '#3DD7E5',
+  success: '#2BE08C',
+  warning: '#F5D547',
+  info: '#3DD7E5',
+  danger: '#FF3A5C',
+  radius: 10,
+  density: 1.05,
   fontDisplay: FONT_SANS,
   fontUi: FONT_SANS,
-  fontNum: FONT_SANS,
+  fontNum: FONT_MONO,
   light: {
-    bg: '#ffffff',
-    surface: '#ffffff',
-    surface2: '#f4f6f4',
-    ink: '#1d1f1d',
-    inkSoft: '#6b716b',
-    inkFaint: '#8a8f8a',
-    line: '#ebeeec',
-    lineStrong: '#d4dad5',
+    bg: '#F6F7FA',
+    surface: '#FFFFFF',
+    surface2: '#ECEEF4',
+    ink: '#14151C',
+    inkSoft: '#565C70',
+    inkFaint: '#8A90A4',
+    line: '#E2E4EC',
+    lineStrong: '#C9CDDA',
   },
   dark: {
-    bg: '#000000',
-    surface: '#161a17',
-    surface2: '#1f251f',
-    ink: '#f2f5f2',
-    inkSoft: '#a9b0a9',
-    inkFaint: '#828a82',
-    line: '#222822',
-    lineStrong: '#313a31',
+    bg: '#0A0B0F',
+    surface: '#14151C',
+    surface2: '#1E2029',
+    ink: '#F2F4F8',
+    inkSoft: '#A3A9BC',
+    inkFaint: '#6E7488',
+    line: '#2A2D38',
+    lineStrong: '#3A3E4D',
   },
   shadow: {
-    sm: '0 1px 3px rgba(0,0,0,.04)',
-    md: '0 2px 8px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.05)',
-    lg: '0 4px 16px rgba(0,0,0,.07), 0 20px 48px rgba(0,0,0,.10)',
+    sm: '0 1px 2px rgba(0,0,0,.25)',
+    md: '0 2px 8px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.22)',
+    lg: '0 4px 16px rgba(0,0,0,.32), 0 24px 64px rgba(0,0,0,.38)',
   },
 }
 
@@ -119,17 +132,19 @@ export interface ThemeOptions {
   accent?: string
 }
 
+/** 在当前表面上派生信号色的弱底（soft background）。 */
+function soft(color: string, base: Surface, dark: boolean): string {
+  return dark ? mix(color, base.surface2, 0.8) : mix(color, base.bg, 0.86)
+}
+
 /** 编译出一组 CSS 变量。 */
 export function buildTheme(opts: ThemeOptions = {}): Record<string, string> {
-  const dark = !!opts.dark
+  const dark = opts.dark !== false
   const base = dark ? PRESET.dark : PRESET.light
   const primary = opts.primary || PRESET.primary
   const accent = opts.accent || PRESET.accent
 
-  const primarySoft = dark ? mix(primary, base.surface2, 0.62) : mix(primary, base.bg, 0.82)
-  const accentSoft = dark ? mix(accent, base.surface2, 0.62) : mix(accent, base.bg, 0.8)
-
-  const radius = Math.round(PRESET.radius * 1.12) // comfy radiusScale
+  const radius = PRESET.radius
 
   return {
     '--bg': base.bg,
@@ -141,13 +156,22 @@ export function buildTheme(opts: ThemeOptions = {}): Record<string, string> {
     '--line': base.line,
     '--line-strong': base.lineStrong,
     '--primary': primary,
-    '--primary-soft': primarySoft,
+    '--primary-soft': soft(primary, base, dark),
     '--primary-ink': inkOn(primary),
     '--accent': accent,
-    '--accent-soft': accentSoft,
+    '--accent-soft': soft(accent, base, dark),
+    '--accent-ink': inkOn(accent),
+    '--success': PRESET.success,
+    '--success-soft': soft(PRESET.success, base, dark),
+    '--warning': PRESET.warning,
+    '--warning-soft': soft(PRESET.warning, base, dark),
+    '--info': PRESET.info,
+    '--info-soft': soft(PRESET.info, base, dark),
+    '--danger': PRESET.danger,
+    '--danger-soft': soft(PRESET.danger, base, dark),
     '--radius': radius + 'px',
-    '--radius-sm': Math.round(radius * 0.66) + 'px',
-    '--radius-lg': Math.round(radius * 1.45) + 'px',
+    '--radius-sm': Math.round(radius * 0.7) + 'px',
+    '--radius-lg': Math.round(radius * 1.4) + 'px',
     '--radius-pill': '999px',
     '--space': String(PRESET.density),
     '--shadow-sm': PRESET.shadow.sm,
@@ -166,8 +190,8 @@ export function applyTheme(opts: ThemeOptions = {}, el: HTMLElement = document.d
   for (const [k, v] of Object.entries(vars)) {
     el.style.setProperty(k, v)
   }
-  el.setAttribute('data-preset', 'd')
-  el.setAttribute('data-dark', String(!!opts.dark))
+  el.setAttribute('data-preset', 'halo')
+  el.setAttribute('data-dark', String(opts.dark !== false))
 }
 
 export const THEME_DEFAULTS = { primary: PRESET.primary, accent: PRESET.accent }

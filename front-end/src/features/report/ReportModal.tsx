@@ -1,5 +1,5 @@
 /* AI 月报（移植自设计稿 features.jsx ReportModal）。 */
-import { Button } from 'antd'
+import { Button } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { Photo } from '@/components/ui/primitives'

@@ -1,6 +1,6 @@
 /* 日记全文搜索弹窗。输入即查（300ms 防抖）；加锁的「未来信」不会出现在结果里。 */
 import { useEffect, useState } from 'react'
-import { Input } from 'antd'
+import { Input } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { Empty } from '@/components/ui/primitives'

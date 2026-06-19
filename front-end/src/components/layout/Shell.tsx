@@ -2,7 +2,7 @@
    角色来自登录用户（不再有「以此身份预览」下拉）。移植自设计稿 app.jsx 布局。 */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Button } from 'antd'
+import { Button } from '@/components/ui'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { useAuth, hasRole } from '@/lib/auth'
 import { useDarkMode } from '@/components/ThemeProvider'

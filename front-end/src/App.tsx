@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
+import { Loading } from '@/components/ui'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from '@/components/layout/Shell'
 import { ChunkErrorBoundary } from '@/components/ChunkErrorBoundary'
@@ -14,9 +15,7 @@ const UsersPage = lazy(() => import('@/features/users/UsersPage').then((m) => ({
 
 function PageFallback() {
   return (
-    <div className="muted" style={{ padding: '40px 0', textAlign: 'center' }}>
-      加载中…
-    </div>
+    <Loading />
   )
 }
 

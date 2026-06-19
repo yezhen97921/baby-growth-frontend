@@ -1,6 +1,6 @@
 /* PDF 导出 / 印成书（移植自设计稿 features.jsx ExportModal）。 */
 import { useEffect, useRef, useState } from 'react'
-import { Button } from 'antd'
+import { Button } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { Photo } from '@/components/ui/primitives'

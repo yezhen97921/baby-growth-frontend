@@ -2,7 +2,7 @@
    type（必填）/ value（必填，>0）/ measureDate（必填，date，默认今天）。 */
 import { useState } from 'react'
 import dayjs from 'dayjs'
-import { Alert, Button, DatePicker, InputNumber, Select } from 'antd'
+import { Alert, Button, DatePicker, InputNumber, Select } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'

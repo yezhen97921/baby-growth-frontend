@@ -1,7 +1,7 @@
 /* 写给未来的信（移植自设计稿 features.jsx LettersModal）。 */
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button, Input } from 'antd'
+import { Button, Input } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'

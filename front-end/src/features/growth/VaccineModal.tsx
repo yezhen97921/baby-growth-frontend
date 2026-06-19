@@ -1,7 +1,7 @@
 /* 新增疫苗提醒弹窗。字段对齐后端契约：name（必填）/ dueDate（必填，date）。 */
 import { useState } from 'react'
 import dayjs from 'dayjs'
-import { Alert, Button, DatePicker, Input } from 'antd'
+import { Alert, Button, DatePicker, Input } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'

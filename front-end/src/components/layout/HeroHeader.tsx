@@ -2,7 +2,7 @@
    无宝宝时：editor 及以上看到「创建宝宝档案」引导，其余角色看到说明文案。
    有宝宝时：editor 及以上可在名字旁打开编辑弹窗。 */
 import { useState } from 'react'
-import { Button } from 'antd'
+import { Button } from '@/components/ui'
 import { Avatar } from '@/components/ui/primitives'
 import { Icon } from '@/components/ui/Icon'
 import { useCurrentBaby } from '@/lib/baby'

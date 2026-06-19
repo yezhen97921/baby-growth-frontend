@@ -1,7 +1,7 @@
 /* 编辑个人资料：仅改称呼（name）。PATCH /api/users/me（fastapi-users 非信封端点）。
    ⚠️ 不含 role/status——角色/状态只由管理员审批接口变更（自助更新入参不得越权）。 */
 import { useState } from 'react'
-import { Alert, Button, Input } from 'antd'
+import { Alert, Button, Input } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'

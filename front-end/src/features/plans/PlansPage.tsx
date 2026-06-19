@@ -2,7 +2,7 @@
    PlansPage.tsx  —  学习计划: 任务打卡 + 完成率
    ============================================================ */
 import { useState } from 'react'
-import { Button, Input } from 'antd'
+import { Button, Input, Loading } from '@/components/ui'
 import { Icon } from '@/components/ui/Icon'
 import { Ring, Empty } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
@@ -253,7 +253,7 @@ export function PlansPage() {
   const toggle = useToggleTask(baby?.id)
   const addTask = useAddTask(baby?.id)
 
-  if (babyLoading || plansLoading) return <div className="muted">加载中…</div>
+  if (babyLoading || plansLoading) return <Loading />
   if (!baby) return <Empty>请先创建宝宝档案</Empty>
 
   const onMutationError: OnMutationError = (e) =>

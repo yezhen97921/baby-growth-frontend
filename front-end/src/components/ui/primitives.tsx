@@ -1,6 +1,5 @@
 /* 基础可复用组件（移植自设计稿 components.jsx）。 */
 import type { CSSProperties, ReactNode } from 'react'
-import { Tag as AntTag } from 'antd'
 import type { Tag } from '@/lib/types'
 
 interface AvatarUser {
@@ -82,15 +81,15 @@ export function TagPill({ tag, onClick, active }: TagPillProps) {
       {tag.name}
     </>
   )
-  // 可点击 = 筛选/选择（antd CheckableTag，选中态用主题色）；否则纯展示（antd Tag）
+  // 可点击 = 筛选/选择（chip，选中态走 Halo 靛蓝）；否则纯展示（tag）
   if (onClick) {
     return (
-      <AntTag.CheckableTag checked={!!active} onChange={() => onClick()}>
+      <button type="button" className={'chip' + (active ? ' on' : '')} aria-pressed={!!active} onClick={onClick}>
         {inner}
-      </AntTag.CheckableTag>
+      </button>
     )
   }
-  return <AntTag style={{ marginInlineEnd: 0 }}>{inner}</AntTag>
+  return <span className="tag">{inner}</span>
 }
 
 interface RingProps {

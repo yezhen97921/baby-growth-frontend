@@ -3,7 +3,7 @@
    里程碑为手动记录（非系统自动统计）；月龄由后端按生日+发生日期自动算。
    ============================================================ */
 import { useState } from 'react'
-import { Button } from 'antd'
+import { Button, Loading } from '@/components/ui'
 import { Icon } from '@/components/ui/Icon'
 import { Photo, Empty } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
@@ -28,7 +28,7 @@ export function MilestonesPage() {
   const canEdit = hasRole(user, 'editor')
   const onMutationError = (e: unknown) => showToast(e instanceof ApiError ? e.message : '操作失败')
 
-  if (loading || isLoading) return <div className="muted">加载中…</div>
+  if (loading || isLoading) return <Loading />
   // ⚠️ 不要在「列表为空」时整页 return：否则添加入口（预设/自定义）也会被挡掉，
   // 形成「没有里程碑就永远加不了第一个」的死锁。仅在「没有宝宝档案」时给出专门提示。
   if (!baby) return <Empty>还没有宝宝档案</Empty>

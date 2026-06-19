@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { api, ApiError, setUnauthorizedHandler } from './api'
 import type { Role, User } from './types'
+import { Loading } from '@/components/ui'
 
 const ROLE_RANK: Record<Role, number> = { visitor: 0, family: 1, editor: 2, admin: 3 }
 
@@ -106,9 +107,7 @@ export function hasRole(user: User | null, min: Role): boolean {
 
 function FullPageLoader() {
   return (
-    <div className="empty" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
-      <div className="muted">加载中…</div>
-    </div>
+    <Loading fullPage />
   )
 }
 

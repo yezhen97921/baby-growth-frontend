@@ -1,7 +1,7 @@
 /* 时光轴：按月分组日记流 + 写日记(Tiptap+直传) + 标签筛选 + 日历跳转 + 三个功能弹窗。
    移植自设计稿 timeline.jsx，接真实 API。布局固定单列 flow（已移除布局微调）。 */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Input, Segmented, Select, Tag as AntTag } from 'antd'
+import { Button, Input, Loading, Segmented, Select } from '@/components/ui'
 import { Icon } from '@/components/ui/Icon'
 import { Photo, TagPill, Empty } from '@/components/ui/primitives'
 import { Modal } from '@/components/ui/Modal'
@@ -547,7 +547,7 @@ function ComposeModal({
         />
         {visibility === 'specific' && (
           <div style={{ marginTop: 10 }}>
-            <Select
+            <Select<string>
               mode="multiple"
               style={{ width: '100%' }}
               value={visibleTo}
@@ -695,9 +695,9 @@ export function TimelinePage() {
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-            <AntTag.CheckableTag checked={!filterTag} onChange={() => setFilterTag(null)}>
+            <button type="button" className={'chip' + (!filterTag ? ' on' : '')} aria-pressed={!filterTag} onClick={() => setFilterTag(null)}>
               全部
-            </AntTag.CheckableTag>
+            </button>
             {tagList.map((t) => (
               <TagPill key={t.id} tag={t} active={filterTag === t.id} onClick={() => setFilterTag(filterTag === t.id ? null : t.id)} />
             ))}
@@ -737,9 +737,7 @@ export function TimelinePage() {
 
           <div style={{ marginTop: 8 }}>
             {babyLoading || isLoading ? (
-              <div className="muted" style={{ padding: '40px 0', textAlign: 'center' }}>
-                加载中…
-              </div>
+              <Loading />
             ) : isError ? (
               <Empty label="加载失败">连接后端失败，请确认 API 已启动</Empty>
             ) : groups.length ? (

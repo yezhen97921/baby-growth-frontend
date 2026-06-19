@@ -1,16 +1,12 @@
-/* 主题 Provider：统一持有暗色状态，驱动 antd ConfigProvider + 自研 CSS 变量。
-   - antd 控件主题由 buildAntdTheme(dark) 提供；
-   - 自研特有版式仍读 <html> 上的 CSS 变量，故同步调用 applyTheme(dark) 保持一致；
-   - 内嵌 antd <App> 以提供 message/modal/notification 的上下文（见 useApp）。 */
+/* 主题 Provider：统一持有暗色状态，驱动自研 CSS 变量（theme.ts → <html>），
+   并挂载 ToastProvider 供全站 useToast() 使用。 */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { App as AntApp, ConfigProvider } from 'antd'
-import zhCN from 'antd/locale/zh_CN'
 import dayjs from 'dayjs'
 import 'dayjs/locale/zh-cn'
 import { applyTheme } from '@/lib/theme'
-import { buildAntdTheme } from '@/lib/antdTheme'
+import { ToastProvider } from '@/components/ui/Toast'
 
-// antd 组件与 DatePicker 文案统一中文
+// 日期文案统一中文
 dayjs.locale('zh-cn')
 
 const THEME_KEY = 'bgp-dark'
@@ -23,7 +19,8 @@ interface DarkContextValue {
 const DarkContext = createContext<DarkContextValue | null>(null)
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [dark, setDark] = useState<boolean>(() => localStorage.getItem(THEME_KEY) === '1')
+  // Halo 暗色为默认：仅当用户显式选过亮色（'0'）时走亮色。
+  const [dark, setDark] = useState<boolean>(() => localStorage.getItem(THEME_KEY) !== '0')
 
   useEffect(() => {
     // 同步自研版式所依赖的 <html> CSS 变量，并持久化偏好
@@ -35,9 +32,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <DarkContext.Provider value={value}>
-      <ConfigProvider theme={buildAntdTheme(dark)} locale={zhCN}>
-        <AntApp>{children}</AntApp>
-      </ConfigProvider>
+      <ToastProvider>{children}</ToastProvider>
     </DarkContext.Provider>
   )
 }

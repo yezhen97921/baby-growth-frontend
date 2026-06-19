@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-ssr
+.git
+.idea
+.vscode
+.DS_Store
+*.log
+.playwright-mcp
+test-results
+playwright-report
+e2e
+coverage
+*.local

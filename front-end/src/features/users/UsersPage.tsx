@@ -2,7 +2,7 @@
    UsersPage —— 用户管理: 注册审批 + 四级角色 + 权限矩阵
    ============================================================ */
 import { useState } from 'react'
-import { Button, Select, Table } from 'antd'
+import { Button, Loading, Select, Table } from '@/components/ui'
 import { Icon } from '@/components/ui/Icon'
 import { Avatar } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
@@ -90,7 +90,7 @@ export function UsersPage() {
 
   const [pendingRole, setPendingRole] = useState<Record<string, Role>>({})
 
-  if (isLoading) return <div className="muted">加载中…</div>
+  if (isLoading) return <Loading />
 
   const users = data ?? []
   const pending = users.filter((u) => u.status === 'pending')

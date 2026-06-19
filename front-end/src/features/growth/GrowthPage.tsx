@@ -3,7 +3,7 @@
    （移植自设计稿 growth.jsx，接入真实数据 hooks）
    ============================================================ */
 import { useState } from 'react'
-import { Button, Segmented } from 'antd'
+import { Button, Loading, Segmented } from '@/components/ui'
 import { Icon } from '@/components/ui/Icon'
 import { Empty } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
@@ -189,7 +189,7 @@ export function GrowthPage() {
   const onMutationError = (e: unknown) => showToast(e instanceof ApiError ? e.message : '操作失败')
 
   if (babyLoading || growthLoading) {
-    return <div className="muted">加载中…</div>
+    return <Loading />
   }
   if (!baby) {
     return <Empty>还没有宝宝档案</Empty>

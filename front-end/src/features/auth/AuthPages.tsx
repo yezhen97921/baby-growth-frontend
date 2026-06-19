@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Alert, Button, Input } from 'antd'
+import { Alert, Button, Input } from '@/components/ui'
 import { Icon } from '@/components/ui/Icon'
 import { useAuth } from '@/lib/auth'
 import { ApiError } from '@/lib/api'
