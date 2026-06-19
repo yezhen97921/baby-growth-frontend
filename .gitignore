@@ -34,3 +34,6 @@ export.zip
 
 # 本地 Claude Code 工具配置/会话数据
 .claude/
+
+# Playwright MCP transient artifacts
+.playwright-mcp/

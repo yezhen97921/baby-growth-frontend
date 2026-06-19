@@ -81,8 +81,9 @@ export function Shell() {
               </NavLink>
             ))}
             <div className="sidebar-foot">
-              <button className="nav-item" onClick={() => void logout()}>
-                <Icon name="logout" size={20} className="nav-ico" /> 退出登录
+              <button className="logout-btn" onClick={() => void logout()} aria-label="退出登录" title="退出登录">
+                <span className="lo-sign"><Icon name="logout" size={18} /></span>
+                <span className="lo-text">退出登录</span>
               </button>
               <div style={{ padding: '10px 12px 2px' }} className="faint">
                 {user?.name || user?.email} · {roleLabel(user?.role)}

@@ -76,8 +76,12 @@ export function Modal({ title, onClose, children, foot, icon, maxWidth }: ModalP
             {icon && <span className="modal-head-ico">{icon}</span>}
             {title}
           </h3>
-          <button type="button" className="icon-btn modal-x" aria-label="关闭" onClick={onClose}>
-            <Icon name="x" size={16} />
+          <button type="button" className="modal-x" aria-label="关闭" onClick={onClose}>
+            <span className="x-fill x-fill-b" aria-hidden="true" />
+            <span className="x-fill x-fill-r" aria-hidden="true" />
+            <span className="x-fill x-fill-l" aria-hidden="true" />
+            <span className="x-fill x-fill-t" aria-hidden="true" />
+            <span className="x-glyph"><Icon name="x" size={16} stroke={2.4} /></span>
           </button>
         </div>
         <div className="modal-body">{children}</div>

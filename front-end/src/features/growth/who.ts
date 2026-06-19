@@ -34,6 +34,6 @@ export const WHO_AGES: Record<GrowthMetric, number[]> = {
 
 export const METRIC_META: Record<GrowthMetric, { label: string; unit: string; color: string }> = {
   height: { label: '身高', unit: 'cm', color: 'var(--primary)' },
-  weight: { label: '体重', unit: 'kg', color: 'var(--accent)' },
-  head: { label: '头围', unit: 'cm', color: '#7088b0' },
+  weight: { label: '体重', unit: 'kg', color: 'var(--warning)' },
+  head: { label: '头围', unit: 'cm', color: 'var(--danger)' },
 }

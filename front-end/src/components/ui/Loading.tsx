@@ -1,5 +1,5 @@
-/* 加载态（From Uiverse.io by Spacious74）：黑底圆角块 + 白字 + 投影，
-   内含小型 spinner。fullPage 时占满视口居中（auth 引导期用）。 */
+/* 加载态：渐变描边圆角块（随明暗切换内底/文字）+ 绿色环形 spinner。
+   fullPage 时占满视口居中（auth 引导期用）。 */
 import { Spinner } from './Spinner'
 
 interface LoadingProps {

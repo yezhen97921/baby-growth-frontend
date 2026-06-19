@@ -1,6 +1,6 @@
 /* ============================================================
    theme.ts — 「Halo」暗色设计系统 token 编译器
-   近黑三层表面 + 1px 发丝边框 + 电光靛蓝(#5B6BFF)行动色，
+   近黑三层表面 + 1px 发丝边框 + 森野绿(#2f9e60)行动色 + 深绿(#1b6b43)强调，
    四个信号色（lime/amber/cyan/magenta）各对应一种确定语义。
    暗色为默认；亮色为派生变体（保留明暗切换）。
    把 token 写成 documentElement 上的 CSS 变量，全站以此为准。
@@ -87,8 +87,8 @@ const FONT_MONO =
 
 export const PRESET: Preset = {
   name: 'Halo',
-  primary: '#5B6BFF',
-  accent: '#3DD7E5',
+  primary: '#2f9e60',
+  accent: '#1b6b43',
   success: '#2BE08C',
   warning: '#F5D547',
   info: '#3DD7E5',

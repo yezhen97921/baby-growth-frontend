@@ -41,7 +41,7 @@ export function DiaryEditor({ placeholder, initialContent, onChange }: DiaryEdit
   )
 
   return (
-    <div>
+    <div className="rt-wrap">
       <div className="rt-bar">
         {btn(editor.isActive('bold'), 'B', '加粗', () => editor.chain().focus().toggleBold().run(), { fontWeight: 800 })}
         {btn(editor.isActive('italic'), 'i', '斜体', () => editor.chain().focus().toggleItalic().run(), {

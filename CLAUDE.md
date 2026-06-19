@@ -62,7 +62,9 @@ pnpm test:e2e                     # playwright（webServer 会自动起 pnpm dev
 
 ## 设计系统
 
-单一「净白·商店」主题：亮白底 + 绿主色 `#2f9e60` + 橙高亮 `#f1812e`，移动优先，含暗色切换。
+单一「Halo」主题，**暗色为默认**（含明暗切换）：近黑三层表面 + 绿主色 `#2f9e60` + 深绿强调 `#1b6b43`，移动优先。
+品牌行动色（primary/accent）与输入框/按钮的「白→深绿」渐变描边环（CSS 变量 `--g1`/`--g2`）统一走 token；
+四个语义信号色保留独立语义：success=lime / warning=amber / info=cyan / danger=`#FF3A5C`。
 token 由 `src/lib/theme.ts` 编译为 `<html>` 上的 CSS 变量；结构样式在 `src/styles/app.css`；
 Tailwind v4 工具类经 `src/index.css` 的 `@theme inline` 映射到同一组变量。
 `src/design/handoff/` 是设计稿原件（视觉参照，**非生产代码**）。

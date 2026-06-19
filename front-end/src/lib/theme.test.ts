@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { buildTheme, mix, THEME_DEFAULTS } from './theme'
 
 describe('theme · Halo token', () => {
-  it('默认靛蓝主色 + 青色高亮', () => {
-    expect(THEME_DEFAULTS.primary).toBe('#5B6BFF')
-    expect(THEME_DEFAULTS.accent).toBe('#3DD7E5')
+  it('默认森野绿主色 + 深绿高亮', () => {
+    expect(THEME_DEFAULTS.primary).toBe('#2f9e60')
+    expect(THEME_DEFAULTS.accent).toBe('#1b6b43')
   })
 
   it('暗色为默认（不传 dark 即近黑底）', () => {
@@ -18,8 +18,8 @@ describe('theme · Halo token', () => {
     const v = buildTheme({ dark: true })
     expect(v['--bg']).toBe('#0A0B0F')
     expect(v['--surface-2']).toBe('#1E2029')
-    expect(v['--primary']).toBe('#5B6BFF')
-    expect(v['--primary-ink']).toBe('#ffffff') // 靛蓝底配白字
+    expect(v['--primary']).toBe('#2f9e60')
+    expect(v['--primary-ink']).toBe('#ffffff') // 绿底配白字
   })
 
   it('亮色变体为浅底', () => {
