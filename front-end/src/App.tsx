@@ -4,7 +4,14 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from '@/components/layout/Shell'
 import { ChunkErrorBoundary } from '@/components/ChunkErrorBoundary'
 import { RedirectIfAuthed, RequireActive, RequireRole, RequireStatus } from '@/lib/auth'
-import { LoginPage, RegisterPage, PendingPage, DisabledPage } from '@/features/auth/AuthPages'
+import {
+  LoginPage,
+  RegisterPage,
+  PendingPage,
+  DisabledPage,
+  ForgotPasswordPage,
+  ResetPasswordPage,
+} from '@/features/auth/AuthPages'
 
 // 路由级代码分割：每页（含 Tiptap/图表等重依赖）单独成 chunk
 const TimelinePage = lazy(() => import('@/features/timeline/TimelinePage').then((m) => ({ default: m.TimelinePage })))
@@ -33,6 +40,8 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<RedirectIfAuthed><LoginPage /></RedirectIfAuthed>} />
       <Route path="/register" element={<RedirectIfAuthed><RegisterPage /></RedirectIfAuthed>} />
+      <Route path="/forgot-password" element={<RedirectIfAuthed><ForgotPasswordPage /></RedirectIfAuthed>} />
+      <Route path="/reset-password" element={<RedirectIfAuthed><ResetPasswordPage /></RedirectIfAuthed>} />
       <Route path="/pending" element={<RequireStatus expect="pending"><PendingPage /></RequireStatus>} />
       <Route path="/disabled" element={<RequireStatus expect="disabled"><DisabledPage /></RequireStatus>} />
 

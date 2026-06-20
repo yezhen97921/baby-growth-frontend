@@ -1,11 +1,11 @@
 /* 登录 / 注册 / 等待审批 / 已停用 —— 设计稿未含，按净白主题新建。 */
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Input } from '@/components/ui'
 import { Icon } from '@/components/ui/Icon'
 import { useAuth } from '@/lib/auth'
-import { ApiError } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
@@ -86,8 +86,173 @@ export function LoginPage() {
           登录
         </Button>
       </form>
-      <p className="muted" style={{ fontSize: 13.5, textAlign: 'center', marginTop: 18, marginBottom: 0 }}>
+      <p style={{ fontSize: 13.5, textAlign: 'center', marginTop: 14, marginBottom: 0 }}>
+        <Link to="/forgot-password" style={{ color: 'var(--muted)', fontWeight: 500 }}>忘记密码？</Link>
+      </p>
+      <p className="muted" style={{ fontSize: 13.5, textAlign: 'center', marginTop: 8, marginBottom: 0 }}>
         还没有账号？<Link to="/register" style={{ color: 'var(--primary)', fontWeight: 600 }}>注册申请</Link>
+      </p>
+    </AuthShell>
+  )
+}
+
+/** 忘记密码：输入邮箱 → 触发后端发重置邮件。无论账号是否存在都给同一成功提示，不泄露账号存在性。 */
+export function ForgotPasswordPage() {
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+
+  const submit = async () => {
+    setError(null)
+    setBusy(true)
+    try {
+      await api.post('/auth/forgot-password', { email })
+      setDone(true)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : '提交失败，请重试')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (done) {
+    return (
+      <AuthShell title="邮件已发送" subtitle="若该邮箱已注册，我们已向其发送密码重置链接。">
+        <div className="letter-sealed-note" style={{ marginBottom: 18 }}>
+          <Icon name="clock" size={16} style={{ flex: '0 0 auto', marginTop: 1 }} />
+          <span>请查收邮件并点击其中链接设置新密码（链接 <b>1 小时内</b> 有效）。如未收到，请检查垃圾邮件。</span>
+        </div>
+        <Link className="btn btn-primary" to="/login" style={{ width: '100%' }}>
+          返回登录
+        </Link>
+      </AuthShell>
+    )
+  }
+
+  return (
+    <AuthShell title="找回密码" subtitle="输入注册邮箱，我们会发送重置链接。">
+      {error && <ErrorNote msg={error} />}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        <div className="field">
+          <label>邮箱</label>
+          <Input
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+          />
+        </div>
+        <Button type="primary" htmlType="submit" block loading={busy}>
+          发送重置邮件
+        </Button>
+      </form>
+      <p className="muted" style={{ fontSize: 13.5, textAlign: 'center', marginTop: 18, marginBottom: 0 }}>
+        想起来了？<Link to="/login" style={{ color: 'var(--primary)', fontWeight: 600 }}>去登录</Link>
+      </p>
+    </AuthShell>
+  )
+}
+
+/** 重置密码：从 URL ?token= 读取令牌，设置新密码。成功后跳登录。 */
+export function ResetPasswordPage() {
+  const [params] = useSearchParams()
+  const token = params.get('token') ?? ''
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+
+  const submit = async () => {
+    if (password.length < 8) {
+      setError('新密码至少 8 位')
+      return
+    }
+    if (password !== confirm) {
+      setError('两次输入的新密码不一致')
+      return
+    }
+    setError(null)
+    setBusy(true)
+    try {
+      await api.post('/auth/reset-password', { token, password })
+      setDone(true)
+    } catch (err) {
+      // fastapi-users 失效/过期 token 返回 RESET_PASSWORD_BAD_TOKEN，密码太弱返回 INVALID_PASSWORD
+      const code = err instanceof ApiError ? err.code : ''
+      if (code === 'RESET_PASSWORD_BAD_TOKEN') {
+        setError('链接无效或已过期，请重新发起找回密码')
+      } else if (err instanceof ApiError) {
+        setError(err.message)
+      } else {
+        setError('重置失败，请重试')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (done) {
+    return (
+      <AuthShell title="密码已重置" subtitle="你的密码已更新，请用新密码登录。">
+        <Link className="btn btn-primary" to="/login" style={{ width: '100%' }}>
+          去登录
+        </Link>
+      </AuthShell>
+    )
+  }
+
+  if (!token) {
+    return (
+      <AuthShell title="链接无效" subtitle="缺少重置令牌，请重新发起找回密码。">
+        <Link className="btn btn-primary" to="/forgot-password" style={{ width: '100%' }}>
+          重新找回密码
+        </Link>
+      </AuthShell>
+    )
+  }
+
+  return (
+    <AuthShell title="设置新密码" subtitle="为你的账号设置一个新密码。">
+      {error && <ErrorNote msg={error} />}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        <div className="field">
+          <label>新密码</label>
+          <Input.Password
+            autoComplete="new-password"
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="至少 8 位"
+          />
+        </div>
+        <div className="field">
+          <label>确认新密码</label>
+          <Input.Password
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            placeholder="再次输入新密码"
+          />
+        </div>
+        <Button type="primary" htmlType="submit" block loading={busy}>
+          重置密码
+        </Button>
+      </form>
+      <p className="muted" style={{ fontSize: 13.5, textAlign: 'center', marginTop: 18, marginBottom: 0 }}>
+        <Link to="/login" style={{ color: 'var(--primary)', fontWeight: 600 }}>返回登录</Link>
       </p>
     </AuthShell>
   )

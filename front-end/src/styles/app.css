@@ -675,7 +675,9 @@ body {
 .input-affix .input-core {
   flex: 1; min-width: 0; border: none; background: none; outline: none;
   font-family: var(--font-ui); font-size: 14.5px; color: var(--ink);
-  padding: 11px 0;
+  /* 纵向 padding 由外层 span 的 .input(10px) 统一提供，core 不再叠加，
+     否则带词缀的输入框（密码/清空）会比普通 .input 高出约 22px。 */
+  padding: 0;
 }
 .input-affix:focus-within {
   box-shadow:

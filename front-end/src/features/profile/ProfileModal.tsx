@@ -12,6 +12,9 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const { user, refresh } = useAuth()
   const showToast = useToast()
   const [name, setName] = useState(user?.name ?? '')
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -21,12 +24,38 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
       setError('请填写称呼')
       return
     }
+
+    // 三个密码框任一非空即视为「想改密码」，统一前端校验后再提交。
+    const wantPasswordChange = Boolean(currentPassword || newPassword || confirmPassword)
+    if (wantPasswordChange) {
+      if (!currentPassword) {
+        setError('请输入当前密码')
+        return
+      }
+      if (newPassword.length < 8) {
+        setError('新密码至少 8 位')
+        return
+      }
+      if (newPassword !== confirmPassword) {
+        setError('两次输入的新密码不一致')
+        return
+      }
+    }
+
     setError(null)
     setBusy(true)
     try {
-      await api.patch('/users/me', { name: trimmed })
-      await refresh() // 重新拉取 /users/me，刷新顶栏/侧栏显示
-      showToast('资料已更新')
+      const nameChanged = trimmed !== (user?.name ?? '')
+      if (nameChanged) {
+        await api.patch('/users/me', { name: trimmed })
+      }
+      if (wantPasswordChange) {
+        await api.post('/users/me/change-password', { currentPassword, newPassword })
+      }
+      if (nameChanged) {
+        await refresh() // 重新拉取 /users/me，刷新顶栏/侧栏显示
+      }
+      showToast(wantPasswordChange ? '资料与密码已更新' : '资料已更新')
       onClose()
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '保存失败，请重试')
@@ -68,9 +97,41 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
             maxLength={40}
           />
         </div>
-        <div className="field" style={{ marginBottom: 0 }}>
+        <div className="field">
           <label>邮箱（不可修改）</label>
           <Input value={user?.email ?? ''} disabled />
+        </div>
+
+        <div className="field" style={{ marginBottom: 8 }}>
+          <label style={{ color: 'var(--muted)' }}>修改密码（可选，不改请留空）</label>
+        </div>
+        <div className="field">
+          <label>当前密码</label>
+          <Input.Password
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="输入当前密码以验证身份"
+          />
+        </div>
+        <div className="field">
+          <label>新密码</label>
+          <Input.Password
+            autoComplete="new-password"
+            minLength={8}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="至少 8 位"
+          />
+        </div>
+        <div className="field" style={{ marginBottom: 0 }}>
+          <label>确认新密码</label>
+          <Input.Password
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="再次输入新密码"
+          />
         </div>
         <button type="submit" hidden />
       </form>
