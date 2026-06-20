@@ -57,17 +57,19 @@ interface IconProps {
   name: IconName
   size?: number
   stroke?: number
+  /** 填充当前色（用于「已选中」态，如已心疼的实心爱心）。默认描边不填充。 */
+  filled?: boolean
   style?: CSSProperties
   className?: string
 }
 
-export function Icon({ name, size = 22, stroke = 1.8, style, className }: IconProps) {
+export function Icon({ name, size = 22, stroke = 1.8, filled = false, style, className }: IconProps) {
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="none"
+      fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
       strokeWidth={stroke}
       strokeLinecap="round"

@@ -65,6 +65,20 @@ export interface Diary {
   visibility: DiaryVisibility
   /** 可见成员 id 列表；仅作者 / editor+ / admin 能拿到完整名单，其余可见者为空数组。 */
   visibleTo: string[]
+  /** 互动摘要（心疼 / 留言）。reactedByMe 按当前登录用户计。 */
+  reactionCount: number
+  reactedByMe: boolean
+  commentCount: number
+}
+
+/** 日记留言（评论）。authorName 来自后端 join user，可能为空。 */
+export interface DiaryComment {
+  id: string
+  diaryId: string
+  userId: string
+  authorName: string | null
+  body: string
+  createdAt: string
 }
 
 /** 家庭成员名录（最小披露，来自 GET /members）——用于「仅某某可见」成员选择。 */

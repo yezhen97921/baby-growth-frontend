@@ -375,8 +375,28 @@ body {
 .entry-media .ph { aspect-ratio: 4/3; }
 .entry-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 13px; }
 .entry-foot { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 13px; }
-.entry-foot button { background: none; border: none; color: var(--ink-faint); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-family: var(--font-ui); }
-.entry-foot button:hover { color: var(--primary); }
+.foot-btn { background: none; border: none; color: var(--ink-faint); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-family: var(--font-ui); transition: color .15s; }
+.foot-btn:hover:not(:disabled) { color: var(--primary); }
+.foot-btn:disabled { cursor: default; }
+/* 已心疼：实心红心 + 红字，可点（取消）时仍保留 hover */
+.foot-btn.liked { color: var(--danger); }
+.foot-btn.liked:hover:not(:disabled) { color: var(--danger); }
+.foot-btn.on { color: var(--primary); }
+.foot-count { font-size: 12px; min-width: 12px; }
+
+/* —— 留言面板 —— */
+.comment-panel { margin-top: 12px; padding: 12px 0 2px; border-top: 1px dashed var(--line); }
+.comment-empty { padding: 10px 0; font-size: 13px; display: flex; justify-content: center; }
+.comment-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.comment-item { display: flex; flex-direction: column; gap: 3px; }
+.comment-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.comment-author { color: var(--ink-soft); font-weight: 600; }
+.comment-time { font-size: 11.5px; }
+.comment-del { margin-left: auto; background: none; border: none; color: var(--ink-faint); cursor: pointer; display: inline-flex; padding: 2px; border-radius: 6px; transition: color .15s, background .15s; }
+.comment-del:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); }
+.comment-body { font-size: 13.5px; color: var(--ink-soft); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.comment-compose { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.comment-compose .input, .comment-compose .input-wrap { flex: 1; }
 
 .entry-type-icon {
   width: 30px; height: 30px; border-radius: 9px;

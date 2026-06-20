@@ -1,8 +1,8 @@
 /* 日记 API。GET/POST/PUT/DELETE /api/diaries（统一信封、软删除、加锁过滤在后端）。 */
 import { useEffect } from 'react'
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { Diary, DiaryType, DiaryVisibility, TiptapDoc } from '@/lib/types'
+import type { Diary, DiaryComment, DiaryType, DiaryVisibility, TiptapDoc } from '@/lib/types'
 
 const DIARIES_PAGE_SIZE = 100 // 后端单页上限
 
@@ -88,6 +88,100 @@ export function useUpdateDiary(babyId: string | undefined) {
   const invalidate = useInvalidateDiaries(babyId)
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: DiaryPatch }) => api.put<Diary>(`/diaries/${id}`, patch),
+    onSuccess: invalidate,
+  })
+}
+
+/* —— 互动：心疼（点赞）+ 留言（评论）—— */
+
+/** 后端 ReactionOut：toggle 后的权威心疼状态。 */
+interface ReactionResult {
+  reactionCount: number
+  reactedByMe: boolean
+}
+
+/** useDiaries 缓存的原始形态（infinite query：分页包 → 扁平在 select 里做）。 */
+type DiaryPages = { pages: { data: Diary[] }[]; pageParams: unknown[] }
+
+/** 在分页缓存里就地替换某条日记（不可变更新）。 */
+function patchDiaryInPages(
+  old: DiaryPages | undefined,
+  id: string,
+  fn: (d: Diary) => Diary,
+): DiaryPages | undefined {
+  if (!old) return old
+  return {
+    ...old,
+    pages: old.pages.map((p) => ({ ...p, data: p.data.map((d) => (d.id === id ? fn(d) : d)) })),
+  }
+}
+
+/** 心疼切换：乐观更新（立即翻转本人态 + 增减计数），失败回滚，成功用服务端权威值对齐。 */
+export function useToggleReaction(babyId: string | undefined) {
+  const qc = useQueryClient()
+  const key = ['diaries', babyId]
+  return useMutation({
+    mutationFn: ({ id, reacted }: { id: string; reacted: boolean }) =>
+      reacted
+        ? api.del<ReactionResult>(`/diaries/${id}/reaction`)
+        : api.post<ReactionResult>(`/diaries/${id}/reaction`),
+    onMutate: async ({ id, reacted }) => {
+      await qc.cancelQueries({ queryKey: key })
+      const prev = qc.getQueryData<DiaryPages>(key)
+      qc.setQueryData<DiaryPages>(key, (old) =>
+        patchDiaryInPages(old, id, (d) => ({
+          ...d,
+          reactedByMe: !reacted,
+          reactionCount: Math.max(0, d.reactionCount + (reacted ? -1 : 1)),
+        })),
+      )
+      return { prev }
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) qc.setQueryData(key, ctx.prev)
+    },
+    onSuccess: (res, { id }) => {
+      // 服务端权威值对齐，避免并发下计数漂移。
+      qc.setQueryData<DiaryPages>(key, (old) =>
+        patchDiaryInPages(old, id, (d) => ({
+          ...d,
+          reactedByMe: res.reactedByMe,
+          reactionCount: res.reactionCount,
+        })),
+      )
+    },
+  })
+}
+
+/** 留言列表：仅在面板展开时拉取（enabled 控制）。 */
+export function useComments(diaryId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['comments', diaryId],
+    queryFn: () => api.get<DiaryComment[]>(`/diaries/${diaryId}/comments`),
+    enabled,
+  })
+}
+
+function useInvalidateComments(babyId: string | undefined, diaryId: string) {
+  const qc = useQueryClient()
+  return () => {
+    void qc.invalidateQueries({ queryKey: ['comments', diaryId] })
+    void qc.invalidateQueries({ queryKey: ['diaries', babyId] }) // 同步 commentCount
+  }
+}
+
+export function useAddComment(babyId: string | undefined, diaryId: string) {
+  const invalidate = useInvalidateComments(babyId, diaryId)
+  return useMutation({
+    mutationFn: (body: string) => api.post<DiaryComment>(`/diaries/${diaryId}/comments`, { body }),
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteComment(babyId: string | undefined, diaryId: string) {
+  const invalidate = useInvalidateComments(babyId, diaryId)
+  return useMutation({
+    mutationFn: (commentId: string) => api.del(`/diaries/${diaryId}/comments/${commentId}`),
     onSuccess: invalidate,
   })
 }

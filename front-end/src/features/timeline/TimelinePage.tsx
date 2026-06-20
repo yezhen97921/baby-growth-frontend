@@ -16,9 +16,10 @@ import { fmtDate, fmtTime, isLocked, ymd, MONTH_NAMES, WEEKDAYS } from '@/lib/fo
 import { tiptapToSafeHtml } from '@/lib/richtext'
 import type { Diary, DiaryType, DiaryVisibility, Tag, TiptapDoc } from '@/lib/types'
 import { HeroHeader } from '@/components/layout/HeroHeader'
-import { useDiaries, useCreateDiary, useUpdateDiary, useDeleteDiary, type DiaryDraft, type DiaryPatch } from './api'
+import { useDiaries, useCreateDiary, useUpdateDiary, useDeleteDiary, useToggleReaction, type DiaryDraft, type DiaryPatch } from './api'
 import { visibilityBadge } from './visibility'
 import { DiaryEditor } from './DiaryEditor'
+import { CommentPanel } from './CommentPanel'
 import { SearchModal } from '@/features/search/SearchModal'
 import { LettersModal } from '@/features/letters/LettersModal'
 import { ReportModal } from '@/features/report/ReportModal'
@@ -58,6 +59,10 @@ function groupByMonth(diaries: Diary[]): MonthGroup[] {
 function EntryCard({
   d,
   tagMap,
+  babyId,
+  canInteract,
+  currentUserId,
+  canModerate,
   editable,
   onEdit,
   onDelete,
@@ -65,11 +70,29 @@ function EntryCard({
 }: {
   d: Diary
   tagMap: Record<string, Tag>
+  babyId: string
+  /** 能否心疼 / 留言（family+）。visitor 只读计数。 */
+  canInteract: boolean
+  currentUserId: string | undefined
+  /** editor+ 可删除任意留言。 */
+  canModerate: boolean
   editable?: boolean
   onEdit?: () => void
   onDelete?: () => void
   deleting?: boolean
 }) {
+  const toggleReaction = useToggleReaction(babyId)
+  const [showComments, setShowComments] = useState(false)
+  const showToast = useToast()
+
+  const toggleLike = () => {
+    if (!canInteract || toggleReaction.isPending) return
+    toggleReaction.mutate(
+      { id: d.id, reacted: d.reactedByMe },
+      { onError: (e) => showToast(e instanceof Error ? e.message : '操作失败') },
+    )
+  }
+
   if (isLocked(d.unlockAt)) {
     return (
       <div className="entry locked-card entry-pad">
@@ -215,14 +238,38 @@ function EntryCard({
       )}
 
       <div className="entry-foot">
-        {/* 心疼 / 留言为后续功能，暂以占位呈现，避免「点了但不持久」的误导 */}
-        <button disabled title="即将上线">
-          <Icon name="heart" size={16} /> 心疼
+        <button
+          type="button"
+          className={'foot-btn' + (d.reactedByMe ? ' liked' : '')}
+          onClick={toggleLike}
+          disabled={!canInteract || toggleReaction.isPending}
+          aria-pressed={d.reactedByMe}
+          title={canInteract ? (d.reactedByMe ? '取消心疼' : '心疼') : '只有家庭成员可以心疼'}
+        >
+          <Icon name="heart" size={16} filled={d.reactedByMe} /> 心疼
+          {d.reactionCount > 0 && <span className="foot-count num">{d.reactionCount}</span>}
         </button>
-        <button disabled title="即将上线">
+        <button
+          type="button"
+          className={'foot-btn' + (showComments ? ' on' : '')}
+          onClick={() => setShowComments((v) => !v)}
+          aria-expanded={showComments}
+          title="留言"
+        >
           <Icon name="comment" size={16} /> 留言
+          {d.commentCount > 0 && <span className="foot-count num">{d.commentCount}</span>}
         </button>
       </div>
+
+      {showComments && (
+        <CommentPanel
+          diaryId={d.id}
+          babyId={babyId}
+          canComment={canInteract}
+          currentUserId={currentUserId}
+          canModerate={canModerate}
+        />
+      )}
     </div>
   )
 }
@@ -740,7 +787,7 @@ export function TimelinePage() {
               <Loading />
             ) : isError ? (
               <Empty label="加载失败">连接后端失败，请确认 API 已启动</Empty>
-            ) : groups.length ? (
+            ) : groups.length && baby ? (
               groups.map((g) => (
                 <div key={g.key}>
                   <div className="month-sep">
@@ -754,6 +801,10 @@ export function TimelinePage() {
                         key={d.id}
                         d={d}
                         tagMap={tagMap}
+                        babyId={baby.id}
+                        canInteract={hasRole(user, 'family')}
+                        currentUserId={user?.id}
+                        canModerate={hasRole(user, 'editor')}
                         editable={canEditEntry(d)}
                         onEdit={() => setEditingDiary(d)}
                         onDelete={() => removeDiary(d)}
