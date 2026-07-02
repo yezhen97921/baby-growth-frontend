@@ -25,8 +25,8 @@ pnpm build        # tsc -b && vite build → dist/
 > 需先启动 [baby-growth-backend](https://github.com/yezhen97921/baby-growth-backend)（`:8000`）联调。
 > 前端代码与详细说明在 [`front-end/`](front-end/)，见其 [README](front-end/README.md)。
 
-## 镜像与发布
+## CI 与发布
 
-- 推送到 `main` → CI（先跑 vitest，再构建）推送 `ghcr.io/yezhen97921/baby-growth-frontend:latest`
-- 打版本 tag → 语义化镜像：`git tag v1.2.3 && git push origin v1.2.3` → `:1.2.3`
+- 推送到 `main` / PR → CI 跑 vitest（纯测试门禁，不构建镜像）
+- 生产发版走部署仓 `baby-growth-deploy` 的 `./release.sh prod`：本地构建镜像 `bgp-frontend`（latest + sha tag）→ scp → 服务器 docker load 上线
 - 多阶段构建：Node 22 + pnpm → nginx 托管静态产物（见 [`front-end/Dockerfile`](front-end/Dockerfile)）

@@ -77,5 +77,5 @@ Tailwind v4 工具类经 `src/index.css` 的 `@theme inline` 映射到同一组�
 
 ## CI / 发布
 
-推送 `main` → CI 先跑 `pnpm test`，再多阶段构建（Node 22 + pnpm → nginx 托管静态产物，见 `front-end/Dockerfile`），推送 `ghcr.io/<owner>/baby-growth-frontend:latest`。
-打 tag `v1.2.3` → 额外推语义化标签 `1.2.3`/`1.2`/`1`。
+推送 `main` / PR → CI 跑 `pnpm test`，**纯测试门禁，不构建镜像**。
+生产发版走部署仓 `baby-growth-deploy` 的 `./release.sh prod`（本地多阶段构建 `bgp-frontend` 镜像：Node 22 + pnpm → nginx，见 `front-end/Dockerfile`；scp → 服务器 load，离线模式）；环境全景见部署仓 `ENVIRONMENTS.md`。
