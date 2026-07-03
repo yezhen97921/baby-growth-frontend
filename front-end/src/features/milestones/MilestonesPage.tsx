@@ -25,7 +25,7 @@ export function MilestonesPage() {
   const [editing, setEditing] = useState<Milestone | null>(null)
   const [adding, setAdding] = useState(false)
 
-  const canEdit = hasRole(user, 'family')
+  const canEdit = hasRole(user, 'admin')
   const onMutationError = (e: unknown) => showToast(e instanceof ApiError ? e.message : '操作失败')
 
   if (loading || isLoading) return <Loading />
@@ -77,7 +77,7 @@ export function MilestonesPage() {
           <h1>成长大事记</h1>
           <p>
             进一的每一个「第一次」，按月龄排在一条线上。
-            {canEdit ? '点「添加」记一条，月龄会按生日自动算。' : '家庭成员与访客可浏览，管理与编辑由管理员/编辑者维护。'}
+            {canEdit ? '点「添加」记一条，月龄会按生日自动算。' : '成员与访客可浏览，管理与编辑由管理员维护。'}
           </p>
         </div>
         {canEdit && (

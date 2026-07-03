@@ -6,7 +6,7 @@ import type { Member, Role, User } from '@/lib/types'
 
 const USERS_KEY = ['users']
 
-/** 家庭成员名录（最小披露，任何 active 用户可读）。用于日记可见范围选择器。 */
+/** 成员名录（最小披露，任何 active 用户可读）。用于日记可见范围选择器。 */
 export function useMembers(enabled = true) {
   return useQuery({
     queryKey: ['members'],

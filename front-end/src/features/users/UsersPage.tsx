@@ -1,5 +1,5 @@
 /* ============================================================
-   UsersPage —— 用户管理: 注册审批 + 四级角色 + 权限矩阵
+   UsersPage —— 用户管理: 注册审批 + 三级角色 + 权限矩阵
    ============================================================ */
 import { useState } from 'react'
 import { Button, Loading, Select, Table } from '@/components/ui'
@@ -16,6 +16,7 @@ import {
   useDisableUser,
   useRejectUser,
 } from '@/features/users/api'
+import { InviteManager } from '@/features/invite/InviteManager'
 import type { Role, User } from '@/lib/types'
 
 interface RoleMetaEntry {
@@ -25,10 +26,15 @@ interface RoleMetaEntry {
 }
 
 const ROLE_META: Record<Role, RoleMetaEntry> = {
-  admin: { label: '管理员', cls: 'role-admin', desc: '读写全部 + 用户管理 + 导出' },
-  family: { label: '家庭成员', cls: 'role-family', desc: '读写全部内容，不能管用户' },
-  guest: { label: '访客·可编辑', cls: 'role-editor', desc: '可写日记，只能改自己的' },
+  admin: { label: '管理员', cls: 'role-admin', desc: '读写全部 + 管理计划/里程碑/疫苗 + 用户管理 + 导出' },
+  guest: { label: '访客·可编辑', cls: 'role-editor', desc: '可写日记/传媒体，只能改自己的' },
   visitor: { label: '访客·只读', cls: 'role-visitor', desc: '仅只读' },
+}
+
+/** 兜底：遇到历史遗留 / 未知角色值不崩溃，给中性显示。 */
+const FALLBACK_ROLE_META: RoleMetaEntry = { label: '成员', cls: 'role-visitor', desc: '' }
+function roleMeta(role: Role): RoleMetaEntry {
+  return ROLE_META[role] ?? FALLBACK_ROLE_META
 }
 
 const ROLE_KEYS = Object.keys(ROLE_META) as Role[]
@@ -69,12 +75,12 @@ function RoleSelect({ value, onChange, disabled }: RoleSelectProps) {
 }
 
 const MATRIX_ROWS: ReadonlyArray<readonly [string, readonly number[]]> = [
-  ['读时光轴/里程碑/成长', [1, 1, 1, 1]],
-  ['写日记 / 传媒体', [1, 1, 1, 0]],
-  ['改/删他人内容', [1, 1, 0, 0]],
-  ['管理计划/里程碑/疫苗', [1, 1, 0, 0]],
-  ['用户管理（审批/角色）', [1, 0, 0, 0]],
-  ['全量导出', [1, 0, 0, 0]],
+  ['读时光轴/里程碑/成长', [1, 1, 1]],
+  ['写日记 / 传媒体', [1, 1, 0]],
+  ['改/删他人内容', [1, 0, 0]],
+  ['管理计划/里程碑/疫苗', [1, 0, 0]],
+  ['用户管理（审批/角色）', [1, 0, 0]],
+  ['全量导出', [1, 0, 0]],
 ]
 
 export function UsersPage() {
@@ -103,7 +109,7 @@ export function UsersPage() {
     return (
       <div>
         <div className="page-head">
-          <div className="h-eyebrow">家庭成员</div>
+          <div className="h-eyebrow">成员</div>
           <h1>谁在记录进一</h1>
           <p>你当前不是管理员，仅能查看成员名单。注册审批、角色调整由管理员完成。</p>
         </div>
@@ -115,8 +121,8 @@ export function UsersPage() {
                 <div className="nm">{u.name}</div>
                 <div className="em">加入于 {joinedOf(u)}</div>
               </div>
-              <span className={'role-badge ' + ROLE_META[u.role].cls} style={{ marginLeft: 'auto' }}>
-                {ROLE_META[u.role].label}
+              <span className={'role-badge ' + roleMeta(u.role).cls} style={{ marginLeft: 'auto' }}>
+                {roleMeta(u.role).label}
               </span>
             </div>
           ))}
@@ -134,6 +140,9 @@ export function UsersPage() {
           开放注册 + 审批闸门：任何人可注册，但新账号默认 <b>pending</b>，审批赋角色前拿不到任何数据。
         </p>
       </div>
+
+      {/* 邀请加入：生成/复制/撤销邀请链接 */}
+      <InviteManager />
 
       {/* pending approvals */}
       <div
@@ -243,7 +252,7 @@ export function UsersPage() {
       {/* active members */}
       <div className="card card-pad" style={{ marginBottom: 20 }}>
         <div className="h-title" style={{ fontSize: 18, marginBottom: 12 }}>
-          家庭成员 · {active.length}
+          成员 · {active.length}
         </div>
         <Table<User>
           rowKey="id"
@@ -379,7 +388,7 @@ export function UsersPage() {
       {/* permission matrix */}
       <div className="card card-pad">
         <div className="h-title" style={{ fontSize: 18, marginBottom: 4 }}>
-          四级角色权限
+          三级角色权限
         </div>
         <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
           状态与角色判定一律在服务端完成，前端不可绕过。

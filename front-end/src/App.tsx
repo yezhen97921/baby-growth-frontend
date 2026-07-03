@@ -19,6 +19,9 @@ const MilestonesPage = lazy(() => import('@/features/milestones/MilestonesPage')
 const PlansPage = lazy(() => import('@/features/plans/PlansPage').then((m) => ({ default: m.PlansPage })))
 const GrowthPage = lazy(() => import('@/features/growth/GrowthPage').then((m) => ({ default: m.GrowthPage })))
 const UsersPage = lazy(() => import('@/features/users/UsersPage').then((m) => ({ default: m.UsersPage })))
+const InviteAcceptPage = lazy(() =>
+  import('@/features/invite/InviteAcceptPage').then((m) => ({ default: m.InviteAcceptPage })),
+)
 
 function PageFallback() {
   return (
@@ -42,6 +45,7 @@ export default function App() {
       <Route path="/register" element={<RedirectIfAuthed><RegisterPage /></RedirectIfAuthed>} />
       <Route path="/forgot-password" element={<RedirectIfAuthed><ForgotPasswordPage /></RedirectIfAuthed>} />
       <Route path="/reset-password" element={<RedirectIfAuthed><ResetPasswordPage /></RedirectIfAuthed>} />
+      <Route path="/invite/:token" element={<RedirectIfAuthed>{lazyEl(<InviteAcceptPage />)}</RedirectIfAuthed>} />
       <Route path="/pending" element={<RequireStatus expect="pending"><PendingPage /></RequireStatus>} />
       <Route path="/disabled" element={<RequireStatus expect="disabled"><DisabledPage /></RequireStatus>} />
 

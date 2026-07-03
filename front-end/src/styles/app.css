@@ -570,10 +570,16 @@ body {
 /* Modal */
 .overlay {
   position: fixed; inset: 0; z-index: 100;
+  /* 移动端浏览器工具栏会吃掉视口底部：fixed+inset:0 天然跟随动态视口，
+     支持 dvh 的浏览器再显式锚定可视视口（不要回退 100vh——旧机型 vh 按大视口算，反而更糟） */
+  height: 100dvh;
   background: color-mix(in oklab, var(--bg) 55%, transparent);
   backdrop-filter: blur(6px);
-  display: grid; place-items: center;
+  /* flex 居中而非 grid+place-items：grid 的 auto 行高不定，会让 .modal 的
+     max-height:100% 百分比失效（视为 none），内容一多弹窗就撑出视口、底部按钮被遮 */
+  display: flex; align-items: center; justify-content: center;
   padding: 20px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
   animation: fade-in .16s ease;
 }
 .modal {
@@ -625,7 +631,9 @@ body {
 /* 四边聚合动效：静止时四菱形完全移出钮外（125%），hover 聚拢至 50% 铺满后淡出，露出白→绿渐变底 */
 .modal-x .x-fill {
   position: absolute; width: 100%; height: 100%;
-  background: var(--primary); transform: rotate(45deg);
+  /* 聚合填充与 hover 终态同款：自左向右 白→绿 横向渐变（与描边环 --g1/--g2 同色系），
+     不再用纯绿 --primary，避免四边聚合过程与终态渐变色不一致。 */
+  background: linear-gradient(90deg, var(--g1), var(--g2)); transform: rotate(45deg);
   transition: top .45s ease, left .45s ease, right .45s ease, bottom .45s ease, opacity .35s ease .3s;
 }
 .modal-x .x-fill-b { top: 125%; left: 0; }
@@ -885,7 +893,6 @@ body {
 .role-badge { font-size: 11.5px; font-weight: 600; padding: 4px 11px; border-radius: var(--radius-pill); }
 .role-admin { background: color-mix(in oklab, var(--primary) 22%, var(--surface)); color: color-mix(in oklab, var(--primary) 80%, var(--ink)); }
 .role-editor { background: var(--accent-soft); color: color-mix(in oklab, var(--accent) 72%, var(--ink)); }
-.role-family { background: var(--surface-2); color: var(--ink-soft); }
 .role-visitor { background: var(--bg); color: var(--ink-faint); border: 1px solid var(--line); }
 .role-pending { background: var(--warning-soft); color: var(--warning); }
 .user-actions { margin-left: auto; display: flex; gap: 8px; }
@@ -1143,13 +1150,24 @@ body {
   .entry-media.many { grid-template-columns: 1fr 1fr; }
   .vibe-switch .vibe-label { display: none; }
   .top-color-lbl { display: none; }
-  /* 弹窗适配窄屏：允许收缩到视口内；seg 选项行超宽时在自身内横向滚动，不撑破弹窗 */
-  .overlay { padding: 12px; }
-  .modal { min-width: 0; }
-  .seg { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+  /* 弹窗适配窄屏：允许收缩到视口内。max-height 用 100%（overlay 实际内容高度）而非 vh——
+     手机浏览器 vh 可能按「工具栏收起后的大视口」计算，86vh 会把弹窗底部压到工具栏后面 */
+  .overlay { padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .modal { min-width: 0; max-height: 100%; }
+  .modal-body { padding: 16px 14px; }
+  /* seg 压缩内边距/字号/图标使全部选项放得下；仍留横向滚动兜底但隐藏滚动条 */
+  .seg { max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .seg::-webkit-scrollbar { display: none; }
+  .seg button { padding: 0.5rem 0.3rem; font-size: 12px; }
+  .seg button svg { width: 13px; height: 13px; }
   /* 表格窄屏不再把列挤成一字一行：保持最小宽度，在 .tbl-wrap 内横向滚动 */
   .tbl { min-width: 560px; }
   .role-badge { white-space: nowrap; }
+}
+
+/* 超窄屏（≤360px，如 320 视口）：seg 只留文字，隐藏图标，保证三/四个选项完整放下 */
+@media (max-width: 360px) {
+  .seg button svg { display: none; }
 }
 
 /* scrollbar */

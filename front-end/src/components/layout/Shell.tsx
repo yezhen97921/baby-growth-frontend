@@ -149,5 +149,5 @@ export function Shell() {
 }
 
 function roleLabel(role?: string): string {
-  return { admin: '管理员', editor: '编辑者', family: '家庭成员', visitor: '访客' }[role || ''] ?? ''
+  return { admin: '管理员', guest: '访客·可编辑', visitor: '访客·只读' }[role || ''] ?? ''
 }

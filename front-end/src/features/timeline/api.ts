@@ -18,6 +18,8 @@ export interface DiaryDraft {
   visibility: DiaryVisibility
   /** 仅 visibility==='specific' 时有意义；后端对非 specific 一律忽略并清空。 */
   visibleTo: string[]
+  /** 幂等键：离线草稿重放与在线补交共用，后端据 (baby+作者+clientId) 去重。 */
+  clientId?: string
 }
 
 /** 全量加载日记：后端分页（默认 20/页、上限 100），此处用 infinite query 自动翻完所有页，

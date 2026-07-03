@@ -1,14 +1,16 @@
 /* 时光轴：按月分组日记流 + 写日记(Tiptap+直传) + 标签筛选 + 日历跳转 + 三个功能弹窗。
    移植自设计稿 timeline.jsx，接真实 API。布局固定单列 flow（已移除布局微调）。 */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Input, Loading, Segmented, Select } from '@/components/ui'
 import { Icon } from '@/components/ui/Icon'
 import { Photo, TagPill, Empty } from '@/components/ui/primitives'
 import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { useAuth, hasRole } from '@/lib/auth'
+import { ApiError } from '@/lib/api'
 import { useCurrentBaby } from '@/lib/baby'
 import { useCompose } from '@/lib/compose'
+import { enqueueDiary, newClientId } from '@/lib/offlineQueue'
 import { useTags, useCreateTag } from '@/lib/tags'
 import { useMembers } from '@/features/users/api'
 import { useUpload } from '@/lib/upload'
@@ -18,7 +20,9 @@ import type { Diary, DiaryType, DiaryVisibility, Tag, TiptapDoc } from '@/lib/ty
 import { HeroHeader } from '@/components/layout/HeroHeader'
 import { useDiaries, useCreateDiary, useUpdateDiary, useDeleteDiary, useToggleReaction, type DiaryDraft, type DiaryPatch } from './api'
 import { visibilityBadge } from './visibility'
+import { useOfflineDrafts } from './useOfflineDrafts'
 import { DiaryEditor } from './DiaryEditor'
+import { VoiceRecorder } from './VoiceRecorder'
 import { CommentPanel } from './CommentPanel'
 import { SearchModal } from '@/features/search/SearchModal'
 import { LettersModal } from '@/features/letters/LettersModal'
@@ -71,7 +75,7 @@ function EntryCard({
   d: Diary
   tagMap: Record<string, Tag>
   babyId: string
-  /** 能否心疼 / 留言（family+）。visitor 只读计数。 */
+  /** 能否心疼 / 留言（guest+）。visitor 只读计数。 */
   canInteract: boolean
   currentUserId: string | undefined
   /** editor+ 可删除任意留言。 */
@@ -185,29 +189,21 @@ function EntryCard({
       )}
 
       {audio && (
-        <>
-          <div
-            className="card card-pad"
-            style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, background: 'var(--surface-2)', boxShadow: 'none', padding: '12px 14px' }}
-          >
-            <span className="entry-type-icon">
-              <Icon name="mic" size={16} />
+        <div
+          className="card card-pad"
+          style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, background: 'var(--surface-2)', boxShadow: 'none', padding: '10px 14px' }}
+        >
+          <span className="entry-type-icon">
+            <Icon name="mic" size={16} />
+          </span>
+          {audio.url ? (
+            <audio src={audio.url} controls preload="metadata" style={{ flex: 1, minWidth: 0, height: 36 }} />
+          ) : (
+            <span className="faint" style={{ fontSize: 13 }}>
+              语音已保存 · 播放地址生成中
             </span>
-            <div style={{ flex: 1, display: 'flex', gap: 3, alignItems: 'center' }}>
-              {Array.from({ length: 26 }).map((_, i) => (
-                <span key={i} style={{ flex: 1, height: 4 + Math.abs(Math.sin(i * 1.7)) * 20, background: 'var(--line-strong)', borderRadius: 2 }} />
-              ))}
-            </div>
-            <span className="num faint" style={{ fontSize: 12 }}>
-              0:{String(audio.duration ?? 0).padStart(2, '0')}
-            </span>
-          </div>
-          {d.contentText && (
-            <div className="faint" style={{ fontSize: 13, marginTop: 8, display: 'flex', gap: 6 }}>
-              <Icon name="text" size={14} style={{ flex: '0 0 auto', marginTop: 2 }} /> 转文字：{d.contentText}
-            </div>
           )}
-        </>
+        </div>
       )}
 
       {photos.length > 0 && (
@@ -244,7 +240,7 @@ function EntryCard({
           onClick={toggleLike}
           disabled={!canInteract || toggleReaction.isPending}
           aria-pressed={d.reactedByMe}
-          title={canInteract ? (d.reactedByMe ? '取消心疼' : '心疼') : '只有家庭成员可以心疼'}
+          title={canInteract ? (d.reactedByMe ? '取消心疼' : '心疼') : '仅可编辑成员可心疼'}
         >
           <Icon name="heart" size={16} filled={d.reactedByMe} /> 心疼
           {d.reactionCount > 0 && <span className="foot-count num">{d.reactionCount}</span>}
@@ -353,7 +349,7 @@ function ComposeModal({
 }) {
   const isEdit = !!editing
   const { user } = useAuth()
-  const canCreateTag = hasRole(user, 'family')
+  const canCreateTag = hasRole(user, 'admin')
   const [type, setType] = useState<DiaryType>(editing?.type ?? 'text')
   const [doc, setDoc] = useState<{ json: TiptapDoc | null; text: string }>({
     json: (editing?.content as TiptapDoc | null) ?? null,
@@ -421,10 +417,23 @@ function ComposeModal({
     }
   }
 
+  // 语音：一条日记只挂一段音频，重录/重选即替换
+  const onAudioFile = async (file: File) => {
+    setUploadErr(null)
+    try {
+      const r = await upload(file)
+      setUploaded([{ storageKey: r.storageKey, type: r.type, name: file.name }])
+    } catch {
+      setUploadErr('上传失败：' + file.name)
+    }
+  }
+
   // 「仅指定成员」必须至少选 1 人才能发布（镜像后端 422；后端才是真正裁决）。
   const visibilityOk = visibility !== 'specific' || visibleTo.length > 0
   // 编辑模式：始终可保存（正文可能本就为空，如纯照片日记，仍允许改标签/可见性）。
-  const canSubmit = (isEdit ? true : doc.text.trim().length > 0 || uploaded.length > 0) && visibilityOk
+  // 语音类型必须有音频；其余类型正文或媒体二者其一。
+  const contentOk = type === 'audio' ? uploaded.length > 0 : doc.text.trim().length > 0 || uploaded.length > 0
+  const canSubmit = (isEdit ? true : contentOk) && visibilityOk
   const submit = () => {
     if (!canSubmit || busy) return
     if (isEdit && editing) {
@@ -445,6 +454,7 @@ function ComposeModal({
       )
       return
     }
+    const clientId = newClientId()
     const draft: DiaryDraft = {
       babyId,
       type,
@@ -456,10 +466,33 @@ function ComposeModal({
       mediaKeys: uploaded.map((u) => u.storageKey),
       visibility,
       visibleTo: visibility === 'specific' ? visibleTo : [],
+      clientId,
     }
     create.mutate(draft, {
       onSuccess: () => onDone('已记下一条 · ' + fmtDate(draft.recordedAt)),
-      onError: (e) => onDone(e instanceof Error ? e.message : '保存失败'),
+      onError: (e) => {
+        // 网络失败（fetch 抛错 → ApiError status 0，或浏览器离线）：纯文本日记转入离线队列，
+        // 联网后自动重放（后端 clientId 幂等）。含媒体的日记需直传 OSS，离线无法完成，仅提示。
+        const offline = (e instanceof ApiError && e.status === 0) || !navigator.onLine
+        if (offline && type === 'text' && uploaded.length === 0) {
+          enqueueDiary({
+            clientId,
+            babyId,
+            content: draft.content,
+            contentText: draft.contentText,
+            recordedAt: draft.recordedAt,
+            unlockAt: draft.unlockAt,
+            tagIds: draft.tagIds,
+            visibility: draft.visibility,
+            visibleTo: draft.visibleTo,
+          })
+          onDone('已离线保存，联网后自动上传')
+        } else if (offline) {
+          setUploadErr('网络不可用：含照片/视频/语音的日记暂不能离线保存，请联网后重试')
+        } else {
+          onDone(e instanceof Error ? e.message : '保存失败')
+        }
+      },
     })
   }
 
@@ -492,12 +525,11 @@ function ComposeModal({
             value={type}
             onChange={(v) => {
               const k = v as DiaryType
+              if (k === type) return
               setType(k)
-              // 切到非媒体类型时清空已传媒体，避免提交出与 type 不符的隐藏媒体
-              if (k !== 'image' && k !== 'video') {
-                setUploaded([])
-                setUploadErr(null)
-              }
+              // 任意类型切换都清空已传媒体，避免提交出与 type 不符的隐藏媒体
+              setUploaded([])
+              setUploadErr(null)
             }}
             options={types.map((t) => ({
               value: t.k,
@@ -512,8 +544,45 @@ function ComposeModal({
         </div>
       )}
 
+      {!isEdit && type === 'audio' && (
+        <div className="field">
+          <label>语音（录一段，或选择音频文件）</label>
+          <VoiceRecorder onRecorded={(f) => void onAudioFile(f)} disabled={uploading} />
+          {uploaded.length > 0 && (
+            <div
+              className="card"
+              style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--surface-2)', boxShadow: 'none' }}
+            >
+              <Icon name="mic" size={15} />
+              <span style={{ flex: 1, fontSize: 13, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {uploaded[0].name}
+              </span>
+              <Button
+                type="text"
+                shape="circle"
+                danger
+                aria-label="移除音频"
+                title="移除音频"
+                onClick={() => setUploaded([])}
+                icon={<Icon name="trash" size={14} />}
+              />
+            </div>
+          )}
+          <input ref={fileRef} type="file" accept="audio/*" hidden onChange={(e) => e.target.files?.[0] && void onAudioFile(e.target.files[0])} />
+          <div className="drop" style={{ marginTop: 10 }} onClick={() => fileRef.current?.click()}>
+            <Icon name="mic" size={22} style={{ marginBottom: 6 }} />
+            <div style={{ fontSize: 13 }}>{uploading ? `上传中… ${progress}%` : '点击选择音频文件（前端直传 OSS）'}</div>
+          </div>
+          {uploadErr && (
+            <div className="faint" style={{ fontSize: 12, marginTop: 6, color: '#a33' }}>
+              {uploadErr}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="field">
-        <label>{type === 'audio' ? '说点什么（会自动转文字）' : '今天想记下的'}</label>
+        <label>{type === 'audio' ? '配点文字（可选）' : '今天想记下的'}</label>
         <DiaryEditor
           initialContent={editing?.content as TiptapDoc | null}
           onChange={(json, text) => setDoc({ json, text })}
@@ -570,7 +639,7 @@ function ComposeModal({
               value: 'all',
               label: (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <Icon name="users" size={15} /> 所有家庭成员
+                  <Icon name="users" size={15} /> 所有成员
                 </span>
               ),
             },
@@ -667,6 +736,10 @@ export function TimelinePage() {
   const showToast = useToast()
   const { signal } = useCompose()
 
+  // 离线草稿：启动 + 联网时自动补交，成功给可见反馈
+  const onDraftsReplayed = useCallback((n: number) => showToast(`已自动补传 ${n} 条离线草稿`), [showToast])
+  useOfflineDrafts(onDraftsReplayed)
+
   const [filterTag, setFilterTag] = useState<string | null>(null)
   const [selDay, setSelDay] = useState<string | null>(null)
   const [composing, setComposing] = useState(false)
@@ -677,10 +750,10 @@ export function TimelinePage() {
   const tagList = useMemo(() => tags ?? [], [tags])
   const tagMap = useMemo(() => Object.fromEntries(tagList.map((t) => [t.id, t])), [tagList])
   const canWrite = role !== 'visitor'
-  // 镜像后端 can_modify：editor+ 可改任意；family 仅改自己创建的；visitor 不可改。
+  // 镜像后端 can_modify：admin 可改任意；guest 仅改自己创建的；visitor 不可改。
   // 编辑与删除同权限（后端 PUT/DELETE 都走 can_modify）。
   const canEditEntry = (d: Diary) =>
-    hasRole(user, 'guest') && (hasRole(user, 'family') || (!!user && d.createdBy === user.id))
+    hasRole(user, 'guest') && (hasRole(user, 'admin') || (!!user && d.createdBy === user.id))
 
   const removeDiary = (d: Diary) => {
     if (deleteDiary.isPending) return // 防连点
@@ -813,7 +886,7 @@ export function TimelinePage() {
                         babyId={baby.id}
                         canInteract={hasRole(user, 'guest')}
                         currentUserId={user?.id}
-                        canModerate={hasRole(user, 'family')}
+                        canModerate={hasRole(user, 'admin')}
                         editable={canEditEntry(d)}
                         onEdit={() => setEditingDiary(d)}
                         onDelete={() => removeDiary(d)}

@@ -8,7 +8,7 @@ import { api, ApiError, setUnauthorizedHandler } from './api'
 import type { Role, User } from './types'
 import { Loading } from '@/components/ui'
 
-const ROLE_RANK: Record<Role, number> = { visitor: 0, guest: 1, family: 2, admin: 3 }
+const ROLE_RANK: Record<Role, number> = { visitor: 0, guest: 1, admin: 2 }
 
 interface AuthState {
   user: User | null

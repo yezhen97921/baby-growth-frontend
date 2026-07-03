@@ -1,5 +1,5 @@
 /* 单条日记的留言面板：展开后拉取留言列表 + 发表/删除。
-   读取所有 active 用户可见（后端 require_active + 可见性裁决）；发表需 family+；
+   读取所有 active 用户可见（后端 require_active + 可见性裁决）；发表需 guest+；
    删除走 can_modify（作者本人 / editor+）。门禁仅镜像，真正裁决在后端。 */
 import { useState } from 'react'
 import { Button, Input, Loading } from '@/components/ui'
@@ -11,7 +11,7 @@ import { useAddComment, useComments, useDeleteComment } from './api'
 interface CommentPanelProps {
   diaryId: string
   babyId: string
-  /** 当前用户能否发表/删除自己的留言（family+）。 */
+  /** 当前用户能否发表/删除自己的留言（guest+）。 */
   canComment: boolean
   currentUserId: string | undefined
   /** editor+ 可删除任意留言（镜像后端 can_modify）。 */
@@ -56,7 +56,7 @@ export function CommentPanel({ diaryId, babyId, canComment, currentUserId, canMo
             return (
               <li key={c.id} className="comment-item">
                 <div className="comment-meta">
-                  <span className="comment-author">{c.authorName || '家庭成员'}</span>
+                  <span className="comment-author">{c.authorName || '成员'}</span>
                   <span className="comment-time num faint">
                     {fmtDate(c.createdAt)} · {fmtTime(c.createdAt)}
                   </span>

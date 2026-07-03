@@ -1,5 +1,5 @@
 /* Tiptap/ProseMirror JSON → 安全 HTML。
-   ⚠️ XSS 防护：family 可写正文，非全可信。任何 JSON→HTML 路径都必须过 DOMPurify，
+   ⚠️ XSS 防护：guest 可写正文，非全可信。任何 JSON→HTML 路径都必须过 DOMPurify，
    且只渲染白名单 node/mark、过滤危险链接协议（产品文档 7 / 指南 5.2）。 */
 import DOMPurify from 'dompurify'
 import type { TiptapDoc } from './types'
