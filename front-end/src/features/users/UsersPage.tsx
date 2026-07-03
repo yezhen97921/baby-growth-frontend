@@ -26,9 +26,9 @@ interface RoleMetaEntry {
 
 const ROLE_META: Record<Role, RoleMetaEntry> = {
   admin: { label: '管理员', cls: 'role-admin', desc: '读写全部 + 用户管理 + 导出' },
-  editor: { label: '编辑者', cls: 'role-editor', desc: '读写全部内容，不能管用户' },
-  family: { label: '家庭成员', cls: 'role-family', desc: '可写日记，只能改自己的' },
-  visitor: { label: '访客', cls: 'role-visitor', desc: '仅只读' },
+  family: { label: '家庭成员', cls: 'role-family', desc: '读写全部内容，不能管用户' },
+  guest: { label: '访客·可编辑', cls: 'role-editor', desc: '可写日记，只能改自己的' },
+  visitor: { label: '访客·只读', cls: 'role-visitor', desc: '仅只读' },
 }
 
 const ROLE_KEYS = Object.keys(ROLE_META) as Role[]

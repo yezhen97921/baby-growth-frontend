@@ -185,7 +185,7 @@ export function GrowthPage() {
   const deleteGrowth = useDeleteGrowth(baby?.id)
   const updateVaccine = useUpdateVaccine(baby?.id)
 
-  const canEdit = hasRole(user, 'editor')
+  const canEdit = hasRole(user, 'family')
   const onMutationError = (e: unknown) => showToast(e instanceof ApiError ? e.message : '操作失败')
 
   if (babyLoading || growthLoading) {

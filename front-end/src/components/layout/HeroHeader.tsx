@@ -16,7 +16,7 @@ import { BabyModal } from '@/features/baby/BabyModal'
 export function HeroHeader() {
   const { baby, loading } = useCurrentBaby()
   const { user } = useAuth()
-  const canEdit = hasRole(user, 'editor')
+  const canEdit = hasRole(user, 'family')
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState(false)
 

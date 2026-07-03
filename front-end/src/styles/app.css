@@ -766,6 +766,8 @@ body {
 /* ============================================================
    Milestones
    ============================================================ */
+/* 里程碑主布局：正文 + 280px 侧栏；≤900px 侧栏隐藏时收成单列（勿在 JSX 内联写死列宽） */
+.ms-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 30px; align-items: start; }
 .ms-rail { position: relative; padding-left: 40px; }
 .ms-rail::before { content: ""; position: absolute; left: 13px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
 .ms-node { position: relative; margin-bottom: calc(22px * var(--space)); }
@@ -1105,6 +1107,8 @@ body {
    ============================================================ */
 @media (max-width: 900px) {
   .with-aside { grid-template-columns: 1fr; }
+  .ms-layout { grid-template-columns: 1fr; }  /* 侧栏隐藏后不再保留 280px 空列 */
+  .ms-card { padding-right: 84px; }  /* 给右上角绝对定位的编辑/删除按钮让位，防遮标题 */
   .aside { display: none; }
   .sidebar { display: none; }
   .only-mobile { display: flex; }
@@ -1139,6 +1143,13 @@ body {
   .entry-media.many { grid-template-columns: 1fr 1fr; }
   .vibe-switch .vibe-label { display: none; }
   .top-color-lbl { display: none; }
+  /* 弹窗适配窄屏：允许收缩到视口内；seg 选项行超宽时在自身内横向滚动，不撑破弹窗 */
+  .overlay { padding: 12px; }
+  .modal { min-width: 0; }
+  .seg { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+  /* 表格窄屏不再把列挤成一字一行：保持最小宽度，在 .tbl-wrap 内横向滚动 */
+  .tbl { min-width: 560px; }
+  .role-badge { white-space: nowrap; }
 }
 
 /* scrollbar */

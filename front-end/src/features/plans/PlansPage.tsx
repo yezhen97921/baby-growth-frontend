@@ -45,7 +45,7 @@ interface PlanCardProps {
 }
 
 function PlanCard({ plan, role, canEdit, onToggle, onAddTask, onEdit, showToast, onMutationError }: PlanCardProps) {
-  const canCheck = role === 'admin' || role === 'editor'
+  const canCheck = role === 'admin' || role === 'family'
   const [justId, setJustId] = useState<string | null>(null)
   const [taskTitle, setTaskTitle] = useState('')
   const [adding, setAdding] = useState(false)
@@ -245,7 +245,7 @@ type ModalState = { mode: 'create' } | { mode: 'edit'; plan: Plan } | null
 export function PlansPage() {
   const { user } = useAuth()
   const role = user?.role
-  const canEdit = hasRole(user, 'editor')
+  const canEdit = hasRole(user, 'family')
   const showToast = useToast()
   const [modal, setModal] = useState<ModalState>(null)
   const { baby, loading: babyLoading } = useCurrentBaby()

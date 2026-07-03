@@ -1,7 +1,8 @@
 /* 写给未来的信（移植自设计稿 features.jsx LettersModal）。 */
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button, Input } from '@/components/ui'
+import dayjs from 'dayjs'
+import { Button, DatePicker, Input } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'
@@ -28,6 +29,15 @@ export function LettersModal({ onClose }: { onClose: () => void }) {
   const [revealed, setRevealed] = useState(false)
   const [text, setText] = useState('')
   const [occ, setOcc] = useState<LetterOccasion>(LETTER_OCCASIONS[2])
+  // 自定义解锁时刻：isCustom 时以 customDate（YYYY-MM-DD，须晚于今天）为准
+  const [isCustom, setIsCustom] = useState(false)
+  const [customDate, setCustomDate] = useState('')
+
+  const tomorrow = dayjs().add(1, 'day')
+  const customValid = !!customDate && dayjs(customDate).isAfter(dayjs(), 'day')
+  const unlockDate = isCustom ? customDate : occ.date
+  const unlockLabel = isCustom ? '自定义时刻' : occ.label
+  const canSubmit = !!text.trim() && (!isCustom || customValid)
 
   const open = (l: Letter) => {
     setSel(l)
@@ -36,17 +46,17 @@ export function LettersModal({ onClose }: { onClose: () => void }) {
   }
 
   const submit = () => {
-    if (!text.trim() || !baby) return
+    if (!canSubmit || !baby) return
     createLetter.mutate({
       babyId: baby.id,
-      to: occ.label + '的进一',
-      occasion: occ.age + ' · ' + occ.label,
-      unlockAt: occ.date + 'T00:00:00',
+      to: isCustom ? '未来的进一' : occ.label + '的进一',
+      occasion: isCustom ? '自定义 · ' + customDate : occ.age + ' · ' + occ.label,
+      unlockAt: unlockDate + 'T00:00:00',
       body: text.trim(),
     })
     setText('')
     setView('list')
-    showToast('已封存一封信 · ' + occ.label + '解锁')
+    showToast('已封存一封信 · ' + unlockLabel + '解锁')
   }
 
   let body: ReactNode
@@ -60,7 +70,7 @@ export function LettersModal({ onClose }: { onClose: () => void }) {
         foot={
           <>
             <Button onClick={() => setView('list')}>返回</Button>
-            <Button type="primary" onClick={submit} disabled={!text.trim()} icon={<Icon name="lock" size={15} />}>
+            <Button type="primary" onClick={submit} disabled={!canSubmit} icon={<Icon name="lock" size={15} />}>
               封存这封信
             </Button>
           </>
@@ -72,8 +82,11 @@ export function LettersModal({ onClose }: { onClose: () => void }) {
             {LETTER_OCCASIONS.map((o) => (
               <button
                 key={o.key}
-                className={'occ-opt' + (occ.key === o.key ? ' on' : '')}
-                onClick={() => setOcc(o)}
+                className={'occ-opt' + (!isCustom && occ.key === o.key ? ' on' : '')}
+                onClick={() => {
+                  setIsCustom(false)
+                  setOcc(o)
+                }}
               >
                 {o.label}{' '}
                 <span className="faint num" style={{ fontSize: 11 }}>
@@ -81,10 +94,28 @@ export function LettersModal({ onClose }: { onClose: () => void }) {
                 </span>
               </button>
             ))}
+            <button className={'occ-opt' + (isCustom ? ' on' : '')} onClick={() => setIsCustom(true)}>
+              自定义时刻
+            </button>
           </div>
+          {isCustom && (
+            <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <DatePicker
+                value={customDate ? dayjs(customDate) : null}
+                minDate={tomorrow}
+                onChange={(_, ds) => setCustomDate(ds)}
+                style={{ maxWidth: 200 }}
+              />
+              {!!customDate && !customValid && (
+                <span className="muted" style={{ fontSize: 12.5, color: 'var(--danger, #FF3A5C)' }}>
+                  解锁时刻必须晚于今天
+                </span>
+              )}
+            </div>
+          )}
         </div>
         <div className="field">
-          <label>写给{occ.age}的进一</label>
+          <label>写给{isCustom ? '未来' : occ.age}的进一</label>
           <Input.TextArea
             style={{ minHeight: 180 }}
             value={text}
@@ -95,7 +126,7 @@ export function LettersModal({ onClose }: { onClose: () => void }) {
         <div className="letter-sealed-note">
           <Icon name="lock" size={16} style={{ flex: '0 0 auto', marginTop: 1 }} />
           <span>
-            封存后,这封信在 <b className="num">{occ.date}</b>{' '}
+            封存后,这封信在 <b className="num">{unlockDate || '（请先选择解锁日期）'}</b>{' '}
             之前对所有人（包括你自己与管理员）不可见,到期自动解锁。
           </span>
         </div>

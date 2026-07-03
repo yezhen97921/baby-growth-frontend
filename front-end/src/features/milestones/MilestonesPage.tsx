@@ -25,7 +25,7 @@ export function MilestonesPage() {
   const [editing, setEditing] = useState<Milestone | null>(null)
   const [adding, setAdding] = useState(false)
 
-  const canEdit = hasRole(user, 'editor')
+  const canEdit = hasRole(user, 'family')
   const onMutationError = (e: unknown) => showToast(e instanceof ApiError ? e.message : '操作失败')
 
   if (loading || isLoading) return <Loading />
@@ -87,7 +87,8 @@ export function MilestonesPage() {
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 280px', gap: 30, alignItems: 'start' }} className="ms-layout">
+      {/* 列宽走 .ms-layout（app.css），移动端收成单列——勿再用内联样式写死列宽 */}
+      <div className="ms-layout">
         <div className="ms-rail">
           {sorted.length === 0 ? (
             <Empty label="还没有里程碑">

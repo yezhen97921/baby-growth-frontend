@@ -1,6 +1,6 @@
 /* 领域类型 —— 与后端 camelCase 契约对齐（见 back-end/app/schemas）。 */
 
-export type Role = 'admin' | 'editor' | 'family' | 'visitor'
+export type Role = 'admin' | 'family' | 'guest' | 'visitor' // guest=访客·可编辑，visitor=访客·只读
 export type UserStatus = 'pending' | 'active' | 'disabled'
 export type DiaryType = 'text' | 'image' | 'video' | 'audio'
 /** 日记可见范围：all 所有家庭成员（默认）/ private 仅作者 / specific 仅指定成员（+作者）。 */

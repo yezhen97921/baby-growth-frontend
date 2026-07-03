@@ -22,7 +22,7 @@ import { DiaryEditor } from './DiaryEditor'
 import { CommentPanel } from './CommentPanel'
 import { SearchModal } from '@/features/search/SearchModal'
 import { LettersModal } from '@/features/letters/LettersModal'
-import { ReportModal } from '@/features/report/ReportModal'
+// AI 月报暂未开放；启用时恢复：import { ReportModal } from '@/features/report/ReportModal'
 import { ExportModal } from '@/features/export/ExportModal'
 
 const TYPE_ICON: Record<DiaryType, 'text' | 'image' | 'video' | 'mic'> = {
@@ -353,7 +353,7 @@ function ComposeModal({
 }) {
   const isEdit = !!editing
   const { user } = useAuth()
-  const canCreateTag = hasRole(user, 'editor')
+  const canCreateTag = hasRole(user, 'family')
   const [type, setType] = useState<DiaryType>(editing?.type ?? 'text')
   const [doc, setDoc] = useState<{ json: TiptapDoc | null; text: string }>({
     json: (editing?.content as TiptapDoc | null) ?? null,
@@ -680,7 +680,7 @@ export function TimelinePage() {
   // 镜像后端 can_modify：editor+ 可改任意；family 仅改自己创建的；visitor 不可改。
   // 编辑与删除同权限（后端 PUT/DELETE 都走 can_modify）。
   const canEditEntry = (d: Diary) =>
-    hasRole(user, 'family') && (hasRole(user, 'editor') || (!!user && d.createdBy === user.id))
+    hasRole(user, 'guest') && (hasRole(user, 'family') || (!!user && d.createdBy === user.id))
 
   const removeDiary = (d: Diary) => {
     if (deleteDiary.isPending) return // 防连点
@@ -757,11 +757,20 @@ export function TimelinePage() {
               </span>{' '}
               写给未来的信
             </button>
-            <button className="feature-btn" onClick={() => setModal('report')}>
+            {/* AI 月报暂未开放：入口保留但禁用，启用时恢复 onClick={() => setModal('report')} */}
+            <button
+              className="feature-btn"
+              disabled
+              title="AI 月报功能暂未开放，敬请期待"
+              style={{ opacity: 0.45, cursor: 'not-allowed' }}
+            >
               <span className="fb-ic">
                 <Icon name="sparkle" size={17} />
               </span>{' '}
               AI 月报
+              <span className="faint" style={{ fontSize: 11, marginLeft: 4 }}>
+                （暂未开放）
+              </span>
             </button>
             {role === 'admin' && (
               <button className="feature-btn" onClick={() => setModal('export')}>
@@ -802,9 +811,9 @@ export function TimelinePage() {
                         d={d}
                         tagMap={tagMap}
                         babyId={baby.id}
-                        canInteract={hasRole(user, 'family')}
+                        canInteract={hasRole(user, 'guest')}
                         currentUserId={user?.id}
-                        canModerate={hasRole(user, 'editor')}
+                        canModerate={hasRole(user, 'family')}
                         editable={canEditEntry(d)}
                         onEdit={() => setEditingDiary(d)}
                         onDelete={() => removeDiary(d)}
@@ -872,7 +881,7 @@ export function TimelinePage() {
       {searching && baby && <SearchModal babyId={baby.id} onClose={() => setSearching(false)} />}
 
       {modal === 'letters' && <LettersModal onClose={() => setModal(null)} />}
-      {modal === 'report' && <ReportModal onClose={() => setModal(null)} />}
+      {/* AI 月报暂未开放；启用时恢复：modal === 'report' && <ReportModal onClose={() => setModal(null)} /> */}
       {modal === 'export' && <ExportModal onClose={() => setModal(null)} />}
     </>
   )
