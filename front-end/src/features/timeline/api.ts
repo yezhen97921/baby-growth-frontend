@@ -22,6 +22,12 @@ export interface DiaryDraft {
   clientId?: string
 }
 
+/** 分页缓存里是否存在正在转码（pending）的媒体——用于开启短轮询，转码完成后自动刷新 URL。 */
+export function hasPendingMedia(pages: { data: Diary[] }[] | undefined): boolean {
+  if (!pages) return false
+  return pages.some((p) => p.data.some((d) => d.media?.some((m) => m.transcodeStatus === 'pending')))
+}
+
 /** 全量加载日记：后端分页（默认 20/页、上限 100），此处用 infinite query 自动翻完所有页，
  *  对外暴露扁平化的完整 Diary[]——修复此前只取首页 20 条、其余被静默截断的问题
  *  （日历打点 / 月份分组 / 标签·日期筛选都依赖完整数据）。
@@ -39,6 +45,8 @@ export function useDiaries(babyId: string | undefined) {
       return loaded < total ? allPages.length + 1 : undefined
     },
     select: (data) => data.pages.flatMap((p) => p.data),
+    // 有媒体在转码（pending）时每 5s 刷新，直到全部 done/failed；否则不轮询。
+    refetchInterval: (q) => (hasPendingMedia(q.state.data?.pages) ? 5000 : false),
   })
   // 自动翻完剩余分页，使 data 始终为完整列表。
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = query

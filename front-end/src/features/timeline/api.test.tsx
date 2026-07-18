@@ -8,8 +8,8 @@ vi.mock('@/lib/api', () => ({
 }))
 
 import { api } from '@/lib/api'
-import { useToggleReaction } from './api'
-import type { Diary } from '@/lib/types'
+import { useToggleReaction, hasPendingMedia } from './api'
+import type { Diary, Media } from '@/lib/types'
 
 const KEY = ['diaries', 'b1']
 
@@ -48,6 +48,44 @@ function makeWrapper(seed: Diary) {
     (qc.getQueryData(KEY) as { pages: { data: Diary[] }[] }).pages[0].data[0]
   return { qc, wrapper, read }
 }
+
+function media(overrides: Partial<Media>): Media {
+  return {
+    id: 'm1',
+    type: 'video',
+    url: 'https://oss/x.mp4?sig=1',
+    width: null,
+    height: null,
+    duration: null,
+    transcodeStatus: 'done',
+    ...overrides,
+  }
+}
+
+describe('hasPendingMedia', () => {
+  it('无分页 / 空数据 → false', () => {
+    expect(hasPendingMedia(undefined)).toBe(false)
+    expect(hasPendingMedia([{ data: [] }])).toBe(false)
+  })
+
+  it('全部 done → false', () => {
+    const pages = [{ data: [seedDiary({ media: [media({ transcodeStatus: 'done' })] })] }]
+    expect(hasPendingMedia(pages)).toBe(false)
+  })
+
+  it('存在 pending 媒体 → true', () => {
+    const pages = [
+      { data: [seedDiary({ id: 'd1', media: [media({ transcodeStatus: 'done' })] })] },
+      { data: [seedDiary({ id: 'd2', media: [media({ transcodeStatus: 'pending' })] })] },
+    ]
+    expect(hasPendingMedia(pages)).toBe(true)
+  })
+
+  it('failed 不触发轮询 → false', () => {
+    const pages = [{ data: [seedDiary({ media: [media({ transcodeStatus: 'failed' })] })] }]
+    expect(hasPendingMedia(pages)).toBe(false)
+  })
+})
 
 describe('useToggleReaction', () => {
   beforeEach(() => vi.clearAllMocks())

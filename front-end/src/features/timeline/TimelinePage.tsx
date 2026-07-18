@@ -201,7 +201,11 @@ function EntryCard({
           <span className="entry-type-icon">
             <Icon name="mic" size={16} />
           </span>
-          {audio.url ? (
+          {audio.transcodeStatus === 'pending' ? (
+            <span className="faint" style={{ fontSize: 13 }}>
+              语音处理中…（转码完成后可播放）
+            </span>
+          ) : audio.url ? (
             audioError ? (
               <a
                 href={audio.url}
@@ -244,38 +248,48 @@ function EntryCard({
           })}
         </div>
       )}
-      {video && (
-        <div
-          className={'ph' + (video.url ? ' video-thumb' : '')}
-          style={{ aspectRatio: '16/9', marginTop: photos.length ? 7 : 13 }}
-          onClick={video.url ? () => setLightbox({ items: [{ type: 'video', url: video.url }], index: 0 }) : undefined}
-          role={video.url ? 'button' : undefined}
-          tabIndex={video.url ? 0 : undefined}
-          aria-label={video.url ? '播放视频' : undefined}
-          onKeyDown={
-            video.url
-              ? (e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    setLightbox({ items: [{ type: 'video', url: video.url }], index: 0 })
+      {video && (() => {
+        // 转码中不出播放入口；完成且有 URL 才可点击预览。
+        const playable = !!video.url && video.transcodeStatus !== 'pending'
+        const openVideo = () => setLightbox({ items: [{ type: 'video', url: video.url }], index: 0 })
+        return (
+          <div
+            className={'ph' + (playable ? ' video-thumb' : '')}
+            style={{ aspectRatio: '16/9', marginTop: photos.length ? 7 : 13 }}
+            onClick={playable ? openVideo : undefined}
+            role={playable ? 'button' : undefined}
+            tabIndex={playable ? 0 : undefined}
+            aria-label={playable ? '播放视频' : undefined}
+            onKeyDown={
+              playable
+                ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      openVideo()
+                    }
                   }
-                }
-              : undefined
-          }
-        >
-          {video.url ? (
-            <div className="play-badge">
-              <span>
-                <Icon name="video" size={24} />
+                : undefined
+            }
+          >
+            {playable ? (
+              <div className="play-badge">
+                <span>
+                  <Icon name="video" size={24} />
+                </span>
+              </div>
+            ) : (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Icon name="video" size={14} />{' '}
+                {video.transcodeStatus === 'pending'
+                  ? '视频处理中…（转码完成后可播放）'
+                  : video.transcodeStatus === 'failed'
+                    ? '视频处理失败'
+                    : '视频 · 播放地址生成中'}
               </span>
-            </div>
-          ) : (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Icon name="video" size={14} /> 视频 · 转码{video.transcodeStatus === 'done' ? '完成' : '中'}
-            </span>
-          )}
-        </div>
-      )}
+            )}
+          </div>
+        )
+      })()}
 
       {d.tagIds.length > 0 && (
         <div className="entry-tags">
