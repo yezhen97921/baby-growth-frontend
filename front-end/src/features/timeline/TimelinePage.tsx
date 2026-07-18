@@ -24,6 +24,7 @@ import { useOfflineDrafts } from './useOfflineDrafts'
 import { DiaryEditor } from './DiaryEditor'
 import { VoiceRecorder } from './VoiceRecorder'
 import { CommentPanel } from './CommentPanel'
+import { MediaLightbox, type LightboxItem } from './MediaLightbox'
 import { SearchModal } from '@/features/search/SearchModal'
 import { LettersModal } from '@/features/letters/LettersModal'
 // AI 月报暂未开放；启用时恢复：import { ReportModal } from '@/features/report/ReportModal'
@@ -87,6 +88,8 @@ function EntryCard({
 }) {
   const toggleReaction = useToggleReaction(babyId)
   const [showComments, setShowComments] = useState(false)
+  const [audioError, setAudioError] = useState(false)
+  const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; index: number } | null>(null)
   const showToast = useToast()
 
   const toggleLike = () => {
@@ -124,6 +127,8 @@ function EntryCard({
   const audio = d.media.find((m) => m.type === 'audio')
   const video = d.media.find((m) => m.type === 'video')
   const mediaClass = photos.length === 1 ? 'one' : photos.length === 2 ? 'two' : 'many'
+  // 可预览的图片集合（有签名 URL 的）；点击某张按其在该集合内的次序打开 lightbox。
+  const photoItems: LightboxItem[] = photos.filter((p) => p.url).map((p) => ({ type: 'image', url: p.url }))
   const bodyHtml = d.content ? tiptapToSafeHtml(d.content as TiptapDoc) : ''
   const isProse = d.type === 'text' || d.type === 'audio'
 
@@ -197,7 +202,25 @@ function EntryCard({
             <Icon name="mic" size={16} />
           </span>
           {audio.url ? (
-            <audio src={audio.url} controls preload="metadata" style={{ flex: 1, minWidth: 0, height: 36 }} />
+            audioError ? (
+              <a
+                href={audio.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="faint"
+                style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--primary)' }}
+              >
+                <Icon name="download" size={14} /> 此格式在当前设备无法直接播放 · 点此下载/打开
+              </a>
+            ) : (
+              <audio
+                src={audio.url}
+                controls
+                preload="metadata"
+                onError={() => setAudioError(true)}
+                style={{ flex: 1, minWidth: 0, height: 36 }}
+              />
+            )
           ) : (
             <span className="faint" style={{ fontSize: 13 }}>
               语音已保存 · 播放地址生成中
@@ -208,15 +231,44 @@ function EntryCard({
 
       {photos.length > 0 && (
         <div className={'entry-media ' + mediaClass}>
-          {photos.slice(0, 6).map((m) => (
-            <Photo key={m.id} label="照片" src={m.url} />
-          ))}
+          {photos.slice(0, 6).map((m) => {
+            const idx = m.url ? photoItems.findIndex((p) => p.url === m.url) : -1
+            return (
+              <Photo
+                key={m.id}
+                label="照片"
+                src={m.url}
+                onClick={idx >= 0 ? () => setLightbox({ items: photoItems, index: idx }) : undefined}
+              />
+            )
+          })}
         </div>
       )}
       {video && (
-        <div className="ph" style={{ aspectRatio: '16/9', marginTop: photos.length ? 7 : 13 }}>
+        <div
+          className={'ph' + (video.url ? ' video-thumb' : '')}
+          style={{ aspectRatio: '16/9', marginTop: photos.length ? 7 : 13 }}
+          onClick={video.url ? () => setLightbox({ items: [{ type: 'video', url: video.url }], index: 0 }) : undefined}
+          role={video.url ? 'button' : undefined}
+          tabIndex={video.url ? 0 : undefined}
+          aria-label={video.url ? '播放视频' : undefined}
+          onKeyDown={
+            video.url
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    setLightbox({ items: [{ type: 'video', url: video.url }], index: 0 })
+                  }
+                }
+              : undefined
+          }
+        >
           {video.url ? (
-            <video src={video.url} controls style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <div className="play-badge">
+              <span>
+                <Icon name="video" size={24} />
+              </span>
+            </div>
           ) : (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <Icon name="video" size={14} /> 视频 · 转码{video.transcodeStatus === 'done' ? '完成' : '中'}
@@ -265,6 +317,10 @@ function EntryCard({
           currentUserId={currentUserId}
           canModerate={canModerate}
         />
+      )}
+
+      {lightbox && (
+        <MediaLightbox items={lightbox.items} index={lightbox.index} onClose={() => setLightbox(null)} />
       )}
     </div>
   )

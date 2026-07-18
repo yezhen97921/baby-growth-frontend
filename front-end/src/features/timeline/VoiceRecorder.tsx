@@ -5,14 +5,16 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui'
 import { Icon } from '@/components/ui/Icon'
 
-/** 按浏览器支持度挑选录音容器格式（Safari 只认 mp4/aac，Chrome/Firefox 用 webm/opus）。 */
+/** 按浏览器支持度挑选录音容器格式。优先 mp4/aac（跨端可播，iOS 也支持），
+ *  仅当不支持时回落 webm/opus（Chrome/Firefox）。这样 Safari 录出的音频在各端都能播。 */
 function pickMimeType(): string | undefined {
-  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+  const candidates = ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm']
   return candidates.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t))
 }
 
 function extOfMime(mime: string): string {
   if (mime.includes('mp4')) return 'm4a'
+  if (mime.includes('aac')) return 'aac'
   if (mime.includes('ogg')) return 'ogg'
   return 'webm'
 }

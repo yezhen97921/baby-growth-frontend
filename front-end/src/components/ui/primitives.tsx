@@ -1,5 +1,5 @@
 /* 基础可复用组件（移植自设计稿 components.jsx）。 */
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import type { Tag } from '@/lib/types'
 
 interface AvatarUser {
@@ -44,13 +44,29 @@ interface PhotoProps {
   src?: string | null
   style?: CSSProperties
   className?: string
+  /** 传入则整块可点击（用于打开全屏预览）。 */
+  onClick?: () => void
 }
 
 /** 媒体占位/真实图：有 src 时显示图片，否则条纹占位 + 文案。 */
-export function Photo({ label, src, style, className }: PhotoProps) {
+export function Photo({ label, src, style, className, onClick }: PhotoProps) {
+  const clickable = onClick
+    ? {
+        onClick,
+        role: 'button' as const,
+        tabIndex: 0,
+        onKeyDown: (e: KeyboardEvent) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            onClick()
+          }
+        },
+        style: { ...style, cursor: 'pointer' },
+      }
+    : { style }
   if (src) {
     return (
-      <div className={'ph ' + (className || '')} style={style}>
+      <div className={'ph ' + (className || '')} {...clickable}>
         <img
           src={src}
           alt={label}
@@ -61,7 +77,7 @@ export function Photo({ label, src, style, className }: PhotoProps) {
     )
   }
   return (
-    <div className={'ph ' + (className || '')} style={style}>
+    <div className={'ph ' + (className || '')} {...clickable}>
       <span>{label}</span>
     </div>
   )
