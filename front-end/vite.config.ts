@@ -49,6 +49,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // 放行 whistle 联调用的虚拟域名（浏览器以 test.bgp.local 为 origin 命中本地，详见 deploy/whistle.rules）
+    allowedHosts: ['test.bgp.local'],
     proxy: {
       '/api': {
         target: 'http://localhost:8000',
