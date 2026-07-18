@@ -52,16 +52,32 @@ export function InviteAcceptPage() {
   })
 
   const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const submit = async () => {
+    const trimmedPhone = phone.trim()
+    const trimmedEmail = email.trim()
+    if (!trimmedPhone && !trimmedEmail) {
+      setError('请至少填写手机号或邮箱')
+      return
+    }
+    if (trimmedPhone && !/^1[3-9]\d{9}$/.test(trimmedPhone)) {
+      setError('手机号格式不正确')
+      return
+    }
     setError(null)
     setBusy(true)
     try {
-      await acceptInvite(token, { email, password, name })
+      await acceptInvite(token, {
+        email: trimmedEmail || undefined,
+        phone: trimmedPhone || undefined,
+        password,
+        name,
+      })
       showToast('账号已创建，请登录')
       navigate('/login', { replace: true })
     } catch (err) {
@@ -117,7 +133,7 @@ export function InviteAcceptPage() {
   const roleName = inviteRoleLabel(preview.data.role)
 
   return (
-    <AuthShell title="接受邀请" subtitle="填写以下信息完成注册，账号将立即可用，无需审批。">
+    <AuthShell title="接受邀请" subtitle="手机号或邮箱二选一即可完成注册，账号将立即可用，无需审批。">
       <div className="letter-sealed-note" style={{ marginBottom: 18 }}>
         <Icon name="check" size={16} style={{ flex: '0 0 auto', marginTop: 1 }} />
         <span>
@@ -136,7 +152,17 @@ export function InviteAcceptPage() {
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="你的称呼" />
         </div>
         <div className="field">
-          <label>邮箱</label>
+          <label>手机号（与邮箱二选一）</label>
+          <Input
+            type="tel"
+            autoComplete="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="11 位手机号"
+          />
+        </div>
+        <div className="field">
+          <label>邮箱（与手机号二选一）</label>
           <Input
             type="email"
             autoComplete="email"
@@ -155,7 +181,13 @@ export function InviteAcceptPage() {
             placeholder="至少 8 位"
           />
         </div>
-        <Button type="primary" htmlType="submit" block loading={busy} disabled={!email || !password}>
+        <Button
+          type="primary"
+          htmlType="submit"
+          block
+          loading={busy}
+          disabled={(!email && !phone) || !password}
+        >
           接受邀请并注册
         </Button>
       </form>

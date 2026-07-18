@@ -48,8 +48,10 @@ export interface CreatedInvite {
   createdAt: string
 }
 
+/** 兑换入参：手机号或邮箱二选一（至少填一个），与自助注册对齐。 */
 export interface AcceptInviteInput {
-  email: string
+  email?: string
+  phone?: string
   password: string
   name: string
 }
@@ -66,8 +68,14 @@ export function fetchInvitePreview(token: string): Promise<InvitePreview> {
 }
 
 /** 公开接受邀请：创建已激活用户（无需管理员审批）。 */
-export function acceptInvite(token: string, input: AcceptInviteInput): Promise<{ email: string }> {
-  return api.post<{ email: string }>(`/invites/${encodeURIComponent(token)}/accept`, input)
+export function acceptInvite(
+  token: string,
+  input: AcceptInviteInput,
+): Promise<{ email: string | null; phone: string | null }> {
+  return api.post<{ email: string | null; phone: string | null }>(
+    `/invites/${encodeURIComponent(token)}/accept`,
+    input,
+  )
 }
 
 /** 预览失败是否属于「链接无效/过期/已用」（404）。 */
@@ -79,7 +87,8 @@ export function isInvitePreviewInvalid(err: unknown): boolean {
 export function acceptInviteErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.code === 'NOT_FOUND' || err.status === 404) return '邀请链接无效或已过期'
-    if (err.code === 'CONFLICT' || err.status === 409) return '该邮箱已注册，请直接登录'
+    // 409：邮箱或手机号已注册——透传后端具体文案（区分邮箱/手机号）。
+    if (err.code === 'CONFLICT' || err.status === 409) return err.message || '该账号已注册，请直接登录'
     if (err.status === 422) return err.message || '请检查填写的信息后重试'
     if (err.code === 'NETWORK' || err.status === 0) return '网络异常，请检查连接后重试'
     return err.message || '接受邀请失败，请重试'

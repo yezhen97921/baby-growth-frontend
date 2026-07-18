@@ -22,8 +22,14 @@ describe('acceptInviteErrorMessage', () => {
     expect(acceptInviteErrorMessage(new ApiError('NOT_FOUND', 'x', 404))).toBe('邀请链接无效或已过期')
   })
 
-  it('409 / CONFLICT → 邮箱已注册', () => {
-    expect(acceptInviteErrorMessage(new ApiError('CONFLICT', 'x', 409))).toBe('该邮箱已注册，请直接登录')
+  it('409 / CONFLICT → 透传后端具体文案（区分邮箱/手机号）', () => {
+    expect(acceptInviteErrorMessage(new ApiError('CONFLICT', '该手机号已注册，请直接登录', 409))).toBe(
+      '该手机号已注册，请直接登录',
+    )
+  })
+
+  it('409 无消息 → 兜底文案', () => {
+    expect(acceptInviteErrorMessage(new ApiError('CONFLICT', '', 409))).toBe('该账号已注册，请直接登录')
   })
 
   it('422 → 优先透传后端消息', () => {

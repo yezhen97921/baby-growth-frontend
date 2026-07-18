@@ -72,3 +72,24 @@ export function useToggleTask(babyId: string | undefined) {
     },
   })
 }
+
+export function useDeletePlan(babyId: string | undefined) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.del<{ id: string }>(`/plans/${id}`),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['plans', babyId] })
+    },
+  })
+}
+
+export function useDeleteTask(babyId: string | undefined) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ planId, taskId }: { planId: string; taskId: string }) =>
+      api.del<Plan>(`/plans/${planId}/tasks/${taskId}`),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['plans', babyId] })
+    },
+  })
+}

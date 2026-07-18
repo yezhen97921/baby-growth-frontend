@@ -10,7 +10,7 @@ import { useAuth, hasRole } from '@/lib/auth'
 import { ApiError } from '@/lib/api'
 import { useCurrentBaby } from '@/lib/baby'
 import { fmtDate } from '@/lib/format'
-import { usePlans, useToggleTask, useAddTask } from '@/features/plans/api'
+import { usePlans, useToggleTask, useAddTask, useDeletePlan, useDeleteTask } from '@/features/plans/api'
 import { PlanModal } from '@/features/plans/PlanModal'
 import type { Plan, PlanTask, PlanStatus } from '@/lib/types'
 
@@ -26,6 +26,8 @@ interface AddTaskCallbacks {
   onError?: (e: unknown) => void
 }
 type AddTaskFn = (planId: string, title: string, cb?: AddTaskCallbacks) => void
+type DeletePlanFn = (plan: Plan) => void
+type DeleteTaskFn = (planId: string, task: PlanTask) => void
 
 const STATUS_META: Record<PlanStatus, { label: string; cls: string }> = {
   active: { label: '进行中', cls: 'active' },
@@ -40,11 +42,13 @@ interface PlanCardProps {
   onToggle: ToggleFn
   onAddTask: AddTaskFn
   onEdit: (plan: Plan) => void
+  onDeletePlan: DeletePlanFn
+  onDeleteTask: DeleteTaskFn
   showToast: ShowToast
   onMutationError: OnMutationError
 }
 
-function PlanCard({ plan, role, canEdit, onToggle, onAddTask, onEdit, showToast, onMutationError }: PlanCardProps) {
+function PlanCard({ plan, role, canEdit, onToggle, onAddTask, onEdit, onDeletePlan, onDeleteTask, showToast, onMutationError }: PlanCardProps) {
   const canCheck = role === 'admin'
   const [justId, setJustId] = useState<string | null>(null)
   const [taskTitle, setTaskTitle] = useState('')
@@ -102,13 +106,25 @@ function PlanCard({ plan, role, canEdit, onToggle, onAddTask, onEdit, showToast,
         <div className="plan-status" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className={'badge ' + meta.cls}>{meta.label}</span>
           {canEdit && (
-            <Button
-              type="text"
-              shape="circle"
-              onClick={() => onEdit(plan)}
-              aria-label="编辑计划"
-              icon={<Icon name="edit" size={16} />}
-            />
+            <>
+              <Button
+                type="text"
+                shape="circle"
+                onClick={() => onEdit(plan)}
+                aria-label="编辑计划"
+                title="编辑"
+                icon={<Icon name="edit" size={16} />}
+              />
+              <Button
+                type="text"
+                shape="circle"
+                danger
+                onClick={() => onDeletePlan(plan)}
+                aria-label="移除计划"
+                title="移除"
+                icon={<Icon name="trash" size={16} />}
+              />
+            </>
           )}
         </div>
       </div>
@@ -124,6 +140,18 @@ function PlanCard({ plan, role, canEdit, onToggle, onAddTask, onEdit, showToast,
             </button>
             <span className="task-title">{t.title}</span>
             {t.isDone && t.doneAt && <span className="task-when">{fmtDate(t.doneAt)}</span>}
+            {canEdit && (
+              <Button
+                type="text"
+                shape="circle"
+                size="small"
+                danger
+                onClick={() => onDeleteTask(plan.id, t)}
+                aria-label="移除任务"
+                title="移除"
+                icon={<Icon name="trash" size={14} />}
+              />
+            )}
           </div>
         ))}
       </div>
@@ -171,6 +199,8 @@ interface PlansProps {
   onAddTask: AddTaskFn
   onCreate: () => void
   onEdit: (plan: Plan) => void
+  onDeletePlan: DeletePlanFn
+  onDeleteTask: DeleteTaskFn
   showToast: ShowToast
   onMutationError: OnMutationError
 }
@@ -183,6 +213,8 @@ function Plans({
   onAddTask,
   onCreate,
   onEdit,
+  onDeletePlan,
+  onDeleteTask,
   showToast,
   onMutationError,
 }: PlansProps) {
@@ -231,6 +263,8 @@ function Plans({
             onToggle={onToggle}
             onAddTask={onAddTask}
             onEdit={onEdit}
+            onDeletePlan={onDeletePlan}
+            onDeleteTask={onDeleteTask}
             showToast={showToast}
             onMutationError={onMutationError}
           />
@@ -252,6 +286,8 @@ export function PlansPage() {
   const { data: plans, isLoading: plansLoading } = usePlans(baby?.id)
   const toggle = useToggleTask(baby?.id)
   const addTask = useAddTask(baby?.id)
+  const deletePlan = useDeletePlan(baby?.id)
+  const deleteTask = useDeleteTask(baby?.id)
 
   if (babyLoading || plansLoading) return <Loading />
   if (!baby) return <Empty>请先创建宝宝档案</Empty>
@@ -273,6 +309,27 @@ export function PlansPage() {
     )
   }
 
+  const onDeletePlan: DeletePlanFn = (plan) => {
+    if (deletePlan.isPending) return // 防止连点重复触发删除
+    if (!window.confirm('确定移除这个学习计划？其下所有任务将一并移除。')) return
+    deletePlan.mutate(plan.id, {
+      onSuccess: () => showToast('计划已移除'),
+      onError: onMutationError,
+    })
+  }
+
+  const onDeleteTask: DeleteTaskFn = (planId, task) => {
+    if (deleteTask.isPending) return // 防止连点重复触发删除
+    if (!window.confirm('确定移除这个任务？')) return
+    deleteTask.mutate(
+      { planId, taskId: task.id },
+      {
+        onSuccess: () => showToast('任务已移除'),
+        onError: onMutationError,
+      },
+    )
+  }
+
   return (
     <>
       <Plans
@@ -283,6 +340,8 @@ export function PlansPage() {
         onAddTask={onAddTask}
         onCreate={() => setModal({ mode: 'create' })}
         onEdit={(plan) => setModal({ mode: 'edit', plan })}
+        onDeletePlan={onDeletePlan}
+        onDeleteTask={onDeleteTask}
         showToast={showToast}
         onMutationError={onMutationError}
       />
