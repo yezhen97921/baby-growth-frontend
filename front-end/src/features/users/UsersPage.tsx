@@ -52,8 +52,13 @@ function joinedOf(u: User): string {
 }
 
 function initialOf(u: User): string {
-  const base = (u.name || u.email || '').trim()
+  const base = (u.name || u.email || u.phone || '').trim()
   return base ? base[0] : '·'
+}
+
+/** 联系方式展示：优先邮箱，回退手机号（手机号-only 用户无邮箱）。 */
+function contactOf(u: User): string {
+  return u.email || u.phone || '—'
 }
 
 interface RoleSelectProps {
@@ -187,11 +192,11 @@ export function UsersPage() {
                 ),
               },
               {
-                title: '邮箱/申请',
+                title: '联系方式/申请',
                 key: 'email',
                 render: (_, u) => (
                   <span className="em">
-                    {u.email} · 申请于 {joinedOf(u)}
+                    {contactOf(u)} · 申请于 {joinedOf(u)}
                   </span>
                 ),
               },
@@ -277,11 +282,11 @@ export function UsersPage() {
               ),
             },
             {
-              title: '邮箱/加入',
+              title: '联系方式/加入',
               key: 'email',
               render: (_, u) => (
                 <span className="em">
-                  {u.email} · 加入于 {joinedOf(u)}
+                  {contactOf(u)} · 加入于 {joinedOf(u)}
                 </span>
               ),
             },
@@ -355,9 +360,9 @@ export function UsersPage() {
                 ),
               },
               {
-                title: '邮箱',
+                title: '联系方式',
                 key: 'email',
-                render: (_, u) => <span className="em">{u.email}</span>,
+                render: (_, u) => <span className="em">{contactOf(u)}</span>,
               },
               {
                 title: '操作',

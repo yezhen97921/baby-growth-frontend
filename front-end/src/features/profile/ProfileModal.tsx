@@ -97,10 +97,18 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
             maxLength={40}
           />
         </div>
-        <div className="field">
-          <label>邮箱（不可修改）</label>
-          <Input value={user?.email ?? ''} disabled />
-        </div>
+        {user?.email && (
+          <div className="field">
+            <label>邮箱（不可修改）</label>
+            <Input value={user.email} disabled />
+          </div>
+        )}
+        {user?.phone && (
+          <div className="field">
+            <label>手机号（不可修改）</label>
+            <Input value={user.phone} disabled />
+          </div>
+        )}
 
         <div className="field" style={{ marginBottom: 8 }}>
           <label style={{ color: 'var(--muted)' }}>修改密码（可选，不改请留空）</label>

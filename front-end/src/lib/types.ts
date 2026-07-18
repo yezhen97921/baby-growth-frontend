@@ -16,7 +16,8 @@ export type TiptapDoc = { type: string; content?: unknown[] } & Record<string, u
 
 export interface User {
   id: string
-  email: string
+  email: string | null
+  phone?: string | null
   name: string | null
   role: Role
   status: UserStatus

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
-const { apiMock, ApiError } = vi.hoisted(() => {
+const { apiMock, ApiError, registerMock } = vi.hoisted(() => {
   class ApiError extends Error {
     code: string
     status: number
@@ -12,13 +12,15 @@ const { apiMock, ApiError } = vi.hoisted(() => {
       this.status = status
     }
   }
-  return { apiMock: { post: vi.fn() }, ApiError }
+  return { apiMock: { post: vi.fn() }, ApiError, registerMock: vi.fn() }
 })
 
 vi.mock('@/lib/api', () => ({ api: apiMock, ApiError }))
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ login: vi.fn(), register: vi.fn(), logout: vi.fn(), refresh: vi.fn() }) }))
+vi.mock('@/lib/auth', () => ({
+  useAuth: () => ({ login: vi.fn(), register: registerMock, logout: vi.fn(), refresh: vi.fn() }),
+}))
 
-import { ForgotPasswordPage, ResetPasswordPage } from './AuthPages'
+import { ForgotPasswordPage, RegisterPage, ResetPasswordPage } from './AuthPages'
 
 afterEach(cleanup)
 beforeEach(() => vi.clearAllMocks())
@@ -37,6 +39,45 @@ describe('ForgotPasswordPage', () => {
       expect(apiMock.post).toHaveBeenCalledWith('/auth/forgot-password', { email: 'a@b.com' }),
     )
     expect(await screen.findByText('邮件已发送')).toBeInTheDocument()
+  })
+})
+
+describe('RegisterPage', () => {
+  it('手机号与邮箱都不填时报错且不提交', async () => {
+    registerMock.mockResolvedValue(undefined)
+    renderAt(<RegisterPage />)
+    fireEvent.change(screen.getByPlaceholderText('至少 8 位'), { target: { value: 'pw-test-123456' } })
+    fireEvent.click(screen.getByText('提交注册申请'))
+    expect(await screen.findByText('请至少填写手机号或邮箱')).toBeInTheDocument()
+    expect(registerMock).not.toHaveBeenCalled()
+  })
+
+  it('手机号格式不正确时报错且不提交', async () => {
+    registerMock.mockResolvedValue(undefined)
+    renderAt(<RegisterPage />)
+    fireEvent.change(screen.getByPlaceholderText('11 位手机号'), { target: { value: '12345' } })
+    fireEvent.change(screen.getByPlaceholderText('至少 8 位'), { target: { value: 'pw-test-123456' } })
+    fireEvent.click(screen.getByText('提交注册申请'))
+    expect(await screen.findByText('手机号格式不正确')).toBeInTheDocument()
+    expect(registerMock).not.toHaveBeenCalled()
+  })
+
+  it('仅填手机号即可提交，只带 phone（不带 email）', async () => {
+    registerMock.mockResolvedValue(undefined)
+    renderAt(<RegisterPage />)
+    fireEvent.change(screen.getByPlaceholderText('你的称呼'), { target: { value: '奶奶' } })
+    fireEvent.change(screen.getByPlaceholderText('11 位手机号'), { target: { value: '13800138000' } })
+    fireEvent.change(screen.getByPlaceholderText('至少 8 位'), { target: { value: 'pw-test-123456' } })
+    fireEvent.click(screen.getByText('提交注册申请'))
+    await waitFor(() =>
+      expect(registerMock).toHaveBeenCalledWith({
+        email: undefined,
+        phone: '13800138000',
+        password: 'pw-test-123456',
+        name: '奶奶',
+      }),
+    )
+    expect(await screen.findByText('申请已提交')).toBeInTheDocument()
   })
 })
 

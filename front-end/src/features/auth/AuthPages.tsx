@@ -34,7 +34,7 @@ export function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const [email, setEmail] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -45,7 +45,7 @@ export function LoginPage() {
     setError(null)
     setBusy(true)
     try {
-      await login(email, password)
+      await login(identifier, password)
       navigate(from, { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : '登录失败，请重试')
@@ -55,7 +55,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthShell title="登录" subtitle="用邮箱与密码登录，继续记录进一的每一天。">
+    <AuthShell title="登录" subtitle="用手机号或邮箱与密码登录，继续记录进一的每一天。">
       {error && <ErrorNote msg={error} />}
       <form
         onSubmit={(e) => {
@@ -64,13 +64,13 @@ export function LoginPage() {
         }}
       >
         <div className="field">
-          <label>邮箱</label>
+          <label>手机号或邮箱</label>
           <Input
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            type="text"
+            autoComplete="username"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            placeholder="手机号 或 you@example.com"
           />
         </div>
         <div className="field">
@@ -131,7 +131,7 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <AuthShell title="找回密码" subtitle="输入注册邮箱，我们会发送重置链接。">
+    <AuthShell title="找回密码" subtitle="输入注册邮箱，我们会发送重置链接（仅支持邮箱找回）。">
       {error && <ErrorNote msg={error} />}
       <form
         onSubmit={(e) => {
@@ -261,6 +261,7 @@ export function ResetPasswordPage() {
 export function RegisterPage() {
   const { register } = useAuth()
   const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -268,10 +269,25 @@ export function RegisterPage() {
   const [done, setDone] = useState(false)
 
   const submit = async () => {
+    const trimmedPhone = phone.trim()
+    const trimmedEmail = email.trim()
+    if (!trimmedPhone && !trimmedEmail) {
+      setError('请至少填写手机号或邮箱')
+      return
+    }
+    if (trimmedPhone && !/^1[3-9]\d{9}$/.test(trimmedPhone)) {
+      setError('手机号格式不正确')
+      return
+    }
     setError(null)
     setBusy(true)
     try {
-      await register(email, password, name)
+      await register({
+        email: trimmedEmail || undefined,
+        phone: trimmedPhone || undefined,
+        password,
+        name,
+      })
       setDone(true)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : '注册失败，请重试')
@@ -295,7 +311,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthShell title="注册申请" subtitle="任何人都可注册；新账号需管理员审批赋角色后才可使用。">
+    <AuthShell title="注册申请" subtitle="手机号或邮箱二选一即可注册；新账号需管理员审批赋角色后才可使用。">
       {error && <ErrorNote msg={error} />}
       <form
         onSubmit={(e) => {
@@ -308,7 +324,17 @@ export function RegisterPage() {
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="你的称呼" />
         </div>
         <div className="field">
-          <label>邮箱</label>
+          <label>手机号（与邮箱二选一）</label>
+          <Input
+            type="tel"
+            autoComplete="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="11 位手机号"
+          />
+        </div>
+        <div className="field">
+          <label>邮箱（与手机号二选一）</label>
           <Input
             type="email"
             autoComplete="email"

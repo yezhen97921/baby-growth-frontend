@@ -10,11 +10,18 @@ import { Loading } from '@/components/ui'
 
 const ROLE_RANK: Record<Role, number> = { visitor: 0, guest: 1, admin: 2 }
 
+interface RegisterInput {
+  email?: string
+  phone?: string
+  password: string
+  name: string
+}
+
 interface AuthState {
   user: User | null
   loading: boolean
-  login: (email: string, password: string) => Promise<void>
-  register: (email: string, password: string, name: string) => Promise<void>
+  login: (identifier: string, password: string) => Promise<void>
+  register: (input: RegisterInput) => Promise<void>
   logout: () => Promise<void>
   refresh: () => Promise<void>
 }
@@ -25,7 +32,8 @@ const AuthContext = createContext<AuthState | null>(null)
 function mapMe(raw: Record<string, unknown>): User {
   return {
     id: String(raw.id),
-    email: String(raw.email ?? ''),
+    email: (raw.email as string | null) ?? null,
+    phone: (raw.phone as string | null) ?? null,
     name: (raw.name as string | null) ?? null,
     role: (raw.role as Role) ?? 'visitor',
     status: (raw.status as User['status']) ?? 'pending',
@@ -54,16 +62,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   const login = useCallback(
-    async (email: string, password: string) => {
-      // fastapi-users 登录端点要求 x-www-form-urlencoded
+    async (identifier: string, password: string) => {
+      // fastapi-users 登录端点要求 x-www-form-urlencoded；username 可为手机号或邮箱
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ username: email, password }).toString(),
+        body: new URLSearchParams({ username: identifier, password }).toString(),
       })
       if (!res.ok) {
-        if (res.status === 400) throw new ApiError('LOGIN_BAD_CREDENTIALS', '邮箱或密码不正确', 400)
+        if (res.status === 400) throw new ApiError('LOGIN_BAD_CREDENTIALS', '手机号/邮箱或密码不正确', 400)
         throw new ApiError('INTERNAL', `登录失败（${res.status}）`, res.status)
       }
       await refresh()
@@ -71,8 +79,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [refresh],
   )
 
-  const register = useCallback(async (email: string, password: string, name: string) => {
-    await api.post('/auth/register', { email, password, name })
+  const register = useCallback(async (input: RegisterInput) => {
+    // 仅传非空标识：手机号/邮箱二选一（后端校验至少一个）
+    const payload: Record<string, string> = { password: input.password, name: input.name }
+    if (input.email) payload.email = input.email
+    if (input.phone) payload.phone = input.phone
+    await api.post('/auth/register', payload)
   }, [])
 
   const logout = useCallback(async () => {
